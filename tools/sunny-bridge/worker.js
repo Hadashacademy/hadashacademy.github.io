@@ -16,6 +16,8 @@
  *   DEVICES        each student code is tied to the first device where it is typed
  *                  (key "dev:CODE" → {"device":"…","since":"2026-11-20"}). The teacher frees a
  *                  code from hadashacademy.github.io/maestra so the student can use another device.
+ *                  The same namespace keeps the DELF simulator results of each student
+ *                  (key "delf:CODE" → list of the last 50 results: scores only, no names).
  */
 
 const AZURE_ENDPOINT = "https://mercedes-moronta22-1910-resource.openai.azure.com/openai/v1/chat/completions";
@@ -51,6 +53,14 @@ export default {
     const device = String(body.device || "").trim().slice(0, 64);
     const isTeacher = !!teacher && code === teacher;
 
+    // Teacher: DELF simulator results of every student (page /french-lab/delf/resultados.html)
+    if (body.action === "delf_list") {
+      if (!isTeacher) return json({ error: "invalid_code" }, 401);
+      if (!env.DEVICES) return json({ error: "not_configured" }, 503);
+      const students = await Promise.all(studentCodes.map(async c => ({ code: c, results: (await env.DEVICES.get("delf:" + c, "json")) || [] })));
+      return json({ students }, 200);
+    }
+
     // Teacher tools (page /maestra): list codes and free a code
     if (body.action === "status" || body.action === "release") {
       if (!isTeacher) return json({ error: "invalid_code" }, 401);
@@ -84,6 +94,28 @@ export default {
 
     // Is this device still allowed? (pages ask this when they open)
     if (body.action === "check") return json({ ok: true, role: isTeacher ? "teacher" : "student" }, 200);
+
+    // DELF simulator (French Lab): save one practice result for the teacher (scores only)
+    if (body.action === "delf_save") {
+      const r = body.result || {};
+      const num = (v, max) => Math.max(0, Math.min(max, Math.round(Number(v) * 2) / 2 || 0));
+      const txt = (v, n) => String(v || "").replace(/[<>]/g, "").slice(0, n);
+      const clean = {
+        id: txt(r.id, 20), date: txt(r.date, 30), kind: /^(full|unit-[1-6])$/.test(r.kind) ? r.kind : "full",
+        mode: r.mode === "exam" ? "exam" : "practice",
+        co: num(r.co, 25), ce: num(r.ce, 25), pe: num(r.pe, 25), po: num(r.po, 25), total: num(r.total, 100),
+        pass: !!r.pass, level: txt(r.level, 60),
+        review: (Array.isArray(r.review) ? r.review : []).map(Number).filter(n => n >= 1 && n <= 6).slice(0, 6),
+        leaves: Math.max(0, Math.min(999, parseInt(r.leaves, 10) || 0)),
+        leaveTimes: (Array.isArray(r.leaveTimes) ? r.leaveTimes : []).map(t => txt(t, 8)).slice(0, 20),
+        mins: Math.max(0, Math.min(600, parseInt(r.mins, 10) || 0)),
+      };
+      const key = "delf:" + code;
+      const list = (await env.DEVICES.get(key, "json")) || [];
+      if (!list.some(x => x.id === clean.id)) list.push(clean);
+      await env.DEVICES.put(key, JSON.stringify(list.slice(-50)));
+      return json({ ok: true }, 200);
+    }
 
     // Study Island: a valid personal code also opens the lessons (returns the class code)
     if (body.action === "unlock") {

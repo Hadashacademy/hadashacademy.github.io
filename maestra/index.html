@@ -79,6 +79,8 @@ function draw(codes,msg,cls){
     '<td>'+(c.active?'<span class="pill on">En uso desde '+fecha(c.since)+'</span>':'<span class="pill off">Libre</span>')+'</td>'+
     '<td>'+(c.active?'<button class="ghost" data-r="'+esc(c.code)+'">Liberar</button>':'')+'</td></tr>'}).join('')+
   '</tbody></table></div>'+
+  '<div class="card" id="delfcard"><div class="row" style="justify-content:space-between"><h2 style="margin:0">🇫🇷 Simulador DELF Prim A1.1</h2><button class="ghost" id="dl">Ver resultados</button></div>'+
+  '<p class="note">Los intentos que tus estudiantes hacen con su código en el French Lab (modo práctica 🎈 y modo examen 📝). Es un examen de práctica: el puntaje es orientativo.</p><div id="dout"></div></div>'+
   '<div class="card note"><b>¿Cómo funciona?</b><br>Cada código se amarra al primer equipo donde el estudiante lo escribe (computadora, tablet o celular, y en ese navegador). '+
   'Si el estudiante cambia de equipo, cambia de navegador o borra los datos del navegador, libera su código aquí y él lo vuelve a escribir en el equipo nuevo. '+
   'Tu código de maestra funciona en cualquier equipo. Los nombres que escribes se guardan solo en este equipo.</div>';
@@ -92,7 +94,23 @@ function draw(codes,msg,cls){
     load(r.ok?'Listo: '+c+' quedó libre. El estudiante ya puede escribirlo en su equipo nuevo.':'No se pudo liberar '+c+'. Intenta otra vez.',r.ok?'ok':'err');
   }});
   document.getElementById('rf').onclick=function(){load()};
+  document.getElementById('dl').onclick=delf;
   document.getElementById('out').onclick=function(){sessionStorage.removeItem(T_KEY);teacher='';login()};
+}
+async function delf(){
+  var out=document.getElementById('dout'),names=get(N_KEY,{});out.innerHTML='<p class="note">Cargando…</p>';
+  var r=await HadashAccess.ask('delf_list',teacher);
+  if(!r.ok||!r.data||!Array.isArray(r.data.students)){out.innerHTML='<p class="msg err">'+(r.ok||r.status===400||r.status===502?'El puente de Sunny todavía no tiene la versión nueva con los resultados DELF. Hay que actualizar el código del worker en Cloudflare.':'No pude cargar los resultados. Intenta otra vez.')+'</p>';return}
+  var withR=r.data.students.filter(function(s){return s.results&&s.results.length});
+  if(!withR.length){out.innerHTML='<p class="note">Todavía no hay intentos guardados.</p>';return}
+  var sk=function(v){return '<td>'+v+'</td>'};
+  out.innerHTML=withR.map(function(s){
+    var rs=s.results.slice().reverse().slice(0,15);
+    return '<h3 style="margin:16px 0 6px">'+esc(names[s.code]||'Sin nombre')+' · <span class="code">'+esc(s.code)+'</span></h3><div style="overflow-x:auto"><table><thead><tr><th>Fecha</th><th>Examen</th><th>Modo</th><th>👂</th><th>📖</th><th>✍️</th><th>🗣️</th><th>Total</th><th>Nivel orientativo</th><th>Salidas</th><th>Repasar</th></tr></thead><tbody>'+
+    rs.map(function(x){return '<tr><td>'+esc((x.date||'').slice(0,10).split('-').reverse().join('/'))+'</td><td>'+(x.kind==='full'?'Completo':'Unidad '+esc(String(x.kind).slice(5)))+'</td><td>'+(x.mode==='exam'?'📝 Examen':'🎈 Práctica')+'</td>'+
+      sk(x.co)+sk(x.ce)+sk(x.pe)+sk(x.po)+'<td><b>'+x.total+'</b>/100</td><td>'+(x.pass?'✅ ':'')+esc(x.level)+'</td>'+
+      '<td>'+(x.mode==='exam'?(x.leaves?'<span class="pill off" title="'+esc((x.leaveTimes||[]).join(', '))+'">⚠️ '+x.leaves+'</span>':'0'):'—')+'</td><td>'+(x.review&&x.review.length?x.review.map(function(n){return 'U'+n}).join(', '):'—')+'</td></tr>'}).join('')+'</tbody></table></div>';
+  }).join('')+'<p class="note" style="margin-top:12px">“Salidas” = veces que el estudiante salió de la página o de la pantalla completa durante el modo examen (pasa el ratón sobre el número para ver la hora, en UTC).</p>';
 }
 teacher?load():login();
 })();

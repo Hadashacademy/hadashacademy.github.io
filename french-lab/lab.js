@@ -744,7 +744,7 @@
     h += '<div class="tabpane" data-pane="words"><section class="card" id="words"><h2>🖼️ Mes mots <small>French–English word list</small></h2><p class="hint">Can’t read yet? No problem: tap a word to hear it.</p><div class="gfilter">' +
       '<button class="chip" style="color:var(--navy);border-color:var(--line)" data-u="0" aria-pressed="true">All</button>' + D.units.map(function (u) { return '<button class="chip" style="color:var(--navy);border-color:var(--line)" data-u="' + u.n + '" aria-pressed="false">Unité ' + u.n + '</button>'; }).join('') + '</div><div class="glist" id="glist">' +
       all.map(function (x) { var v = x[0]; return '<button class="gw" type="button" data-un="' + x[1] + '" data-say="' + esc(v.w.replace(/\s*\(.*\)/, '').split(' / ')[0]) + '">' + (v.pic.emo && /^\d+$/.test(v.pic.emo) ? '<span class="pic"><b style="font-size:26px;color:var(--coral)">' + v.pic.emo + '</b></span>' : pic(v.pic)) + '<span><b>' + art(v.w) + '</b><small>' + esc(v.en) + '</small></span></button>'; }).join('') + '</div></section></div>';
-    h += '<div class="tabpane" data-pane="delf">' + delfSec() + '</div><footer>Lecture amusante avec Maman · Volume 1 · Hadash Academy · Santo Domingo</footer></main>';
+    h += '<div class="tabpane" data-pane="delf"><section class="card simcta"><div class="simi">🏅</div><div><h2>Simulateur DELF Prim A1.1</h2><p>A practice test like the real DELF Prim: <b>listening, reading, writing and speaking</b>, 25 points each. New questions every time, a <b>practice mode</b> (calm, like a game) and an <b>exam mode</b> (timer, full screen). Enter with your student code to save your score for your teacher.</p><p class="es">🇪🇸 Examen de práctica, no es un certificado oficial.</p><a class="btn" href="delf/">Commencer ▶</a></div></section>' + delfSec() + '</div><footer>Lecture amusante avec Maman · Volume 1 · Hadash Academy · Santo Domingo</footer></main>';
     app.innerHTML = h; bindTop(); bindPron();
     $$('.tabs [data-tab]').forEach(function (b) { b.onclick = function () { var t = b.getAttribute('data-tab'); if (history.replaceState) history.replaceState(null, '', '#' + t); showHub(t); }; });
     window.addEventListener('hashchange', goHash);
@@ -756,7 +756,7 @@
   var DELF_Q = [['Inès a six ans.', false], ['Inès a un chat.', true], ['Inès aime les fraises.', true], ['Inès aime le lait.', false]];
   function delfSec() {
     var text = 'Je m’appelle Inès. J’ai sept ans. J’ai un frère et un chat. J’aime le jaune et les fraises. Je n’aime pas le lait.';
-    return '<section class="card" id="delf"><h2>🏅 Mon petit DELF <small>My first French test (like DELF Prim A1.1)</small></h2>' +
+    return '<section class="card" id="delf"><h2>⚡ Mini test rapide <small>Quick 5-minute check</small></h2>' +
       '<h3>🎧 Part 1 · Listening</h3><p class="hint">Press ▶ and tap the right picture.</p><p><button class="btn" id="dplay">▶ <span id="dnum">1</span> · Écouter</button> <span class="score" id="dscore"></span></p>' +
       '<div class="lst" style="grid-template-columns:repeat(5,1fr)">' + DELF_PICS.map(function (p, i) { return '<button type="button" data-i="' + i + '">' + pic(p) + '<span class="tag"></span></button>'; }).join('') + '</div>' +
       '<h3 style="margin-top:16px">📖 Part 2 · Reading</h3><div class="idcard"><span style="font-size:54px">👧🏾</span><span>' + spkBtn(text) + ' ' + frT(text) + '</span></div><ul class="vf" id="dvf">' +

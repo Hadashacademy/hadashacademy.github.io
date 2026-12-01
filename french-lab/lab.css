@@ -204,3 +204,4 @@ section.card{scroll-margin-top:110px}
 .pnum{flex:0 0 34px;height:34px;border-radius:50%;background:var(--navy);color:#fff;font-weight:800;display:flex;align-items:center;justify-content:center}
 .prule .pen{font-weight:700;font-size:16px}.pexs{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.pexs .chip{color:var(--navy);border-color:var(--line);background:#FFF8EC}
 .ucard{--c:var(--coral)}
+.simcta{display:flex;gap:16px;align-items:flex-start;background:linear-gradient(135deg,#FFF9EA,#fff);border-color:var(--gold)}.simi{font-size:64px;line-height:1}.simcta p{margin:6px 0}.simcta .btn{display:inline-block;margin-top:8px;text-decoration:none}
