@@ -211,7 +211,8 @@ function home(){
   const isTeacher = (() => { try { return JSON.parse(localStorage.getItem('hadash-access-ok') || '""') === 'teacher'; } catch (e) { return false; } })();
   const cats = (isTeacher ? card('funny-reading/', '👩‍👧‍👦', 'Phonics', '#E8566C', 'Children', 'Funny Reading with Mama', 'Learn to read together, sound by sound: phonics books for little kids and their moms.', '🔒 Solo maestra · 4 volumes') : '')
     + card('#kids', '🧒', 'A1 · A2', '#F26B00', 'Junior', 'My English Adventure · Book 1 (A1) · Junior (A2)', 'Listenings, conversations and workbook practice for kids.', `${Object.keys(BOOKS).length} books · Student’s Book &amp; Workbook`)
-    + card('teen/', '🎓', 'B1', '#7C3AED', 'Teen', 'My English Adventure · Teen Edition (B1)', 'Talk, read and write: 25 B1 units, Workbook, Sounds lab and tricky words.', 'B1 open · Book &amp; Workbook');
+    + card('teen/', '🎓', 'B1', '#7C3AED', 'Teen', 'My English Adventure · Teen Edition (B1)', 'Talk, read and write: 25 B1 units, Workbook, Sounds lab and tricky words.', 'B1 open · Book &amp; Workbook')
+    + card('/eli/?lang=en', '🗣️', 'Speaking', '#1FA55B', 'Talk with Eli & Joe', 'Speaking practice with AI', 'Eli and Joe ask you questions about your book unit. Answer with your voice and get your speaking score.', 'All books · English &amp; French');
   return `<header class="top"><div class="wrap"><div class="brand"><span class="logo">🦉</span><div><small>MY ENGLISH ADVENTURE · HADASH ACADEMY</small><h1>English Lab</h1></div></div>
   <p style="margin:10px 0 0;opacity:.95">Choose your category, or scan the QR code in your book. 🎧💬<br><span style="opacity:.85;font-size:15px">Elige tu categoría o escanea el código QR de tu libro.</span></p></div></header>
   <main class="wrap"><div class="books">${cats}</div>

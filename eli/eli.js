@@ -1,0 +1,231 @@
+/* Eli y Joe · conversación por voz con IA (puente de Sunny) para el speaking de los exámenes
+   y para practicar. Personajes recortados de la portada de Funny Reading with Mama, animados en 2D.
+   Uso:  EliTalk.mount(elemento, { lang:'en'|'fr', level:'A1', topic:'…', words:[…], questions:[…],
+                                    turns:5, mode:'exam'|'practice', code:'HADASH-…' })
+         → Promise con { score (0–25), crit:{fluency,vocabulary,grammar,pronunciation} (0–5), comment,
+                          teacher, conv:[{who,t}], typed, heard }                                        */
+(function () {
+  'use strict';
+  if (window.EliTalk) return;
+  var URL_ = 'https://hadash-sunny.dream-inenglish25.workers.dev/';
+  var BASE = (document.currentScript && document.currentScript.src || '/eli/eli.js').replace(/eli\.js.*$/, '');
+  /* zonas de los ojos y la boca, en % de la imagen (580×680) */
+  var FACES = {
+    eli: { img: 'eli.webp', eyes: [[12.1, 60.3, 10.3, 8.8], [31.0, 66.2, 12.1, 8.8]], mouth: [19, 75, 13.8, 6.6], skin: '#f7a45e' },
+    joe: { img: 'joe.webp', eyes: [[42.2, 54.1, 13.8, 9.1], [64.1, 57.6, 11.7, 7.9]], mouth: [47.4, 68.8, 16.4, 7.1], skin: '#f6a259' }
+  };
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+  function store(k) { try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch (e) { return null; } }
+  function device() { var d = store('hadash-device'); if (!/^[a-z0-9-]{16,64}$/i.test(d || '')) { d = crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(16) + Math.random().toString(16).slice(2) + 'abcdef'; try { localStorage.setItem('hadash-device', JSON.stringify(d)); } catch (e) {} } return d; }
+
+  /* ---------------- personajes ---------------- */
+  function avatar(key) {
+    var f = FACES[key], name = key === 'eli' ? 'Eli' : 'Joe';
+    var lids = f.eyes.map(function (e) { return '<span class="ej-lid" style="left:' + e[0] + '%;top:' + e[1] + '%;width:' + e[2] + '%;height:' + e[3] + '%"></span>'; }).join('');
+    var m = f.mouth, bs = (100 / m[2] * 100) + '% ' + (100 / m[3] * 100) + '%', bp = (m[0] / (100 - m[2]) * 100) + '% ' + (m[1] / (100 - m[3]) * 100) + '%';
+    return '<div class="ej-av" data-k="' + key + '" style="--ej-skin:' + f.skin + '"><div class="ej-pic"><img src="' + BASE + f.img + '" alt="' + name + '" draggable="false">' + lids +
+      '<span class="ej-mouth" style="left:' + m[0] + '%;top:' + m[1] + '%;width:' + m[2] + '%;height:' + m[3] + '%;background-image:url(' + BASE + f.img + ');background-size:' + bs + ';background-position:' + bp + '"></span>' +
+      '<span class="ej-hand">👋</span></div><b>' + name + '</b></div>';
+  }
+  function stage(root) {
+    root.classList.add('ej');
+    root.innerHTML = '<div class="ej-stage">' + avatar('eli') + avatar('joe') + '<div class="ej-bubble" id="ejb">…</div></div><div class="ej-prog" id="ejp"></div><div class="ej-ctrl" id="ejc"></div><div id="ejr"></div>';
+    var avs = {}; Array.prototype.forEach.call(root.querySelectorAll('.ej-av'), function (a) { avs[a.getAttribute('data-k')] = a; });
+    /* parpadeo natural, cada uno a su ritmo */
+    Object.keys(avs).forEach(function (k) {
+      (function loop() { setTimeout(function () { if (!document.body.contains(avs[k])) return; avs[k].classList.add('blink'); setTimeout(function () { avs[k].classList.remove('blink'); if (Math.random() < .2) { setTimeout(function () { avs[k].classList.add('blink'); setTimeout(function () { avs[k].classList.remove('blink'); }, 120); }, 180); } loop(); }, 130); }, 1800 + Math.random() * 3200); })();
+    });
+    return {
+      avs: avs, root: root,
+      bubble: function (html) { root.querySelector('#ejb').innerHTML = html; },
+      wave: function (k) { var a = avs[k]; a.classList.remove('wave'); void a.offsetWidth; a.classList.add('wave'); setTimeout(function () { a.classList.remove('wave'); }, 2000); },
+      cheer: function (k) {
+        var a = avs[k]; a.classList.remove('cheer'); void a.offsetWidth; a.classList.add('cheer'); setTimeout(function () { a.classList.remove('cheer'); }, 1100);
+        var st = root.querySelector('.ej-stage'), r = a.getBoundingClientRect(), s0 = st.getBoundingClientRect();
+        for (var i = 0; i < 10; i++) { var e = document.createElement('span'); e.className = 'ej-burst'; e.textContent = ['⭐', '🎉', '✨', '🌟'][i % 4];
+          e.style.left = (r.left - s0.left + r.width / 2) + 'px'; e.style.top = (r.top - s0.top + r.height / 3) + 'px';
+          e.style.setProperty('--dx', (Math.random() * 200 - 100) + 'px'); e.style.setProperty('--dy', (-60 - Math.random() * 120) + 'px'); st.appendChild(e); setTimeout(function (x) { x.remove(); }.bind(null, e), 1200); }
+      },
+      talk: function (k, on) { avs[k].classList.toggle('speaking', !!on); },
+      listen: function (on) { Object.keys(avs).forEach(function (k) { avs[k].classList.toggle('listening', !!on); }); }
+    };
+  }
+
+  /* ---------------- voz ---------------- */
+  var S = window.speechSynthesis;
+  function pickVoice(lang, who) {
+    var vs = ((S && S.getVoices()) || []).filter(function (v) { return lang === 'fr' ? /^fr/i.test(v.lang) : /^en[-_]us/i.test(v.lang); });
+    var fem = /female|jenny|aria|ava|ana|emma|michelle|samantha|denise|vivienne|eloise|amelie|amélie|audrey|julie|google français|marie|celine|céline/i, mal = /\bmale\b|guy|andrew|brian|eric|davis|tony|henri|remy|rémy|paul|thomas|antoine|jean|claude/i;
+    var good = function (v) { return /natural|neural|online|google|premium|enhanced/i.test(v.name) ? 1 : 0; };
+    vs.sort(function (a, b) { return good(b) - good(a); });
+    var want = vs.filter(function (v) { return (who === 'Joe' ? mal : fem).test(v.name); });
+    return want[0] || vs[0] || null;
+  }
+  function say(ui, lang, who, text) {
+    return new Promise(function (res) {
+      var k = who === 'Joe' ? 'joe' : 'eli';
+      if (!S) { ui.talk(k, true); setTimeout(function () { ui.talk(k, false); res(); }, Math.min(6000, 400 + text.length * 55)); return; }
+      S.cancel(); var u = new SpeechSynthesisUtterance(text); u.lang = lang === 'fr' ? 'fr-FR' : 'en-US';
+      var v = pickVoice(lang, who); if (v) u.voice = v; u.rate = lang === 'fr' ? 0.85 : 0.92; u.pitch = who === 'Joe' ? 1.15 : 1.3;
+      var done = false, fin = function () { if (done) return; done = true; ui.talk(k, false); res(); };
+      u.onstart = function () { ui.talk(k, true); }; u.onend = u.onerror = fin;
+      ui.talk(k, true); S.speak(u); setTimeout(fin, 20000);
+    });
+  }
+
+  /* ---------------- IA (puente de Sunny) ---------------- */
+  function ai(code, messages) {
+    return fetch(URL_, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code: code, device: device(), messages: messages }) })
+      .then(function (r) { if (r.status === 401) throw 'code'; if (r.status === 409) throw 'device'; if (!r.ok) throw 'down'; return r.json(); })
+      .then(function (d) { return String(d.text || d.reply || '').trim(); });
+  }
+  var SAFE = 'Stay on safe, positive, family-friendly topics: family, friends, school, food, colors, animals, sports, hobbies, nature, science, helping others. Never mention magic, witches, ghosts, monsters, spirits, supernatural legends, Halloween, carnival, or religious festivals of other traditions.';
+  function rules(o) {
+    var L = o.lang === 'fr' ? 'French' : 'English';
+    return 'You are running a short SPEAKING ' + (o.mode === 'exam' ? 'TEST' : 'PRACTICE') + ' for a Hadash Academy student. Two friendly cartoon kids talk with the student: Eli (a girl) and Joe (a boy). Speak only ' + L + '.\n' +
+      'Student level: ' + o.level + (o.age ? ' (' + o.age + ')' : '') + '. Topic: ' + o.topic + '.\n' +
+      (o.words && o.words.length ? 'Useful words from the book: ' + o.words.slice(0, 40).join(', ') + '.\n' : '') +
+      (o.questions && o.questions.length ? 'Questions you can ask (choose and adapt): ' + o.questions.slice(0, 14).join(' | ') + '\n' : '') +
+      'There will be ' + o.turns + ' questions in total. Rules:\n' +
+      '- Eli and Joe take turns. Ask exactly ONE short, clear question per turn, at the student’s level.\n' +
+      '- First react to the student’s last answer in a few words (warm, encouraging; do not correct grammar harshly; you may repeat the answer correctly in a natural way).\n' +
+      '- If the student did not understand or said nothing, repeat the question in simpler words. If the student answers well, ask something a bit harder.\n' +
+      '- Mix question types: personal questions, likes and dislikes, describing a picture or a person, and simple “why?” or “what about you?” follow-ups.\n' +
+      '- ' + SAFE + '\n' +
+      'Reply ONLY in this format, each label on its own line:\nWHO: Eli or Joe\nSAY: what they say (maximum 2 short sentences, in ' + L + ')\nMOOD: happy (the last answer was good) or ok or help (the student struggled)\n' +
+      'When I write "LAST TURN", react to the answer and say a warm goodbye, with no new question.\n' +
+      'Start now: Eli and Joe say hello (one of them speaks) and ask the first question.';
+  }
+  function parse(t) {
+    var r = { who: 'Eli', say: '', mood: 'ok' };
+    t.split(/\n+/).forEach(function (l) {
+      var m = l.match(/^\s*(WHO|SAY|MOOD)\s*:\s*(.*)$/i); if (!m) { if (r.say) r.say += ' ' + l.trim(); return; }
+      var k = m[1].toUpperCase(), v = m[2].trim();
+      if (k === 'WHO') r.who = /joe/i.test(v) ? 'Joe' : 'Eli'; else if (k === 'SAY') r.say = v; else r.mood = /happy/i.test(v) ? 'happy' : /help/i.test(v) ? 'help' : 'ok';
+    });
+    if (!r.say) r.say = t.replace(/^(WHO|MOOD):.*$/gim, '').trim();
+    r.say = r.say.replace(/[*#_`]/g, '').trim();
+    return r;
+  }
+  function grade(o, conv, conf) {
+    var L = o.lang === 'fr' ? 'French' : 'English';
+    var tr = conv.map(function (c) { return (c.who === 'Me' ? 'STUDENT' : c.who) + ': ' + c.t; }).join('\n');
+    var msg = 'You are an expert ' + L + ' speaking examiner for children and teenagers (level ' + o.level + ', ' + (o.lang === 'fr' ? 'DELF Prim style' : 'Cambridge / CEFR style') + ').\n' +
+      'Grade ONLY the STUDENT lines of this conversation (they come from speech recognition, so ignore spelling and punctuation).\n' +
+      'Speech-recognition confidence of the student’s speech (0–1, higher = clearer pronunciation): ' + (conf == null ? 'not available' : conf.toFixed(2)) + '.' + (o.typed ? ' NOTE: the student typed the answers instead of speaking.' : '') + '\n' +
+      'Give each criterion 0–5 for the level ' + o.level + ' (5 = excellent for this level, 3 = acceptable, 1 = very weak, 0 = no answer):\n' +
+      'fluency (answers without long gaps, full answers, keeps the conversation going), vocabulary (range and correct words for the topic), grammar (accuracy for the level), pronunciation (use the confidence value and whether the words were recognized as real words).\n' +
+      'Reply ONLY with JSON, no other text: {"fluency":n,"vocabulary":n,"grammar":n,"pronunciation":n,"comment":"one short, kind sentence for the student in simple English","teacher":"one or two sentences for the teacher in Spanish: strengths and what to practice"}\n\nCONVERSATION:\n' + tr;
+    return ai(o.code, [{ role: 'user', content: msg }]).then(function (t) {
+      var m = t.match(/\{[\s\S]*\}/); var j = m ? JSON.parse(m[0]) : {};
+      var c = {}; ['fluency', 'vocabulary', 'grammar', 'pronunciation'].forEach(function (k) { c[k] = Math.max(0, Math.min(5, Math.round(Number(j[k]) * 2) / 2 || 0)); });
+      return { crit: c, comment: String(j.comment || ''), teacher: String(j.teacher || '') };
+    });
+  }
+
+  /* ---------------- conversación ---------------- */
+  var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  function mount(root, opts) {
+    var o = Object.assign({ lang: 'en', level: 'A1', topic: 'everyday life', words: [], questions: [], turns: 5, mode: 'practice', code: store('hadash-sunny-code') || '' }, opts || {});
+    var ui = stage(root), msgs = [{ role: 'user', content: rules(o) }], conv = [], confs = [], turn = 0, typed = !SR, L = o.lang;
+    var T = L === 'fr'
+      ? { start: '▶ Commencer', speak: '🎤 Parle', stop: '⏹ J’ai fini', listening: 'Je t’écoute…', think: '…', again: 'Je n’ai rien entendu. Essaie encore !', type: 'Écris ta réponse', send: 'Envoyer', grading: 'Eli et Joe calculent ta note…', skip: 'Je ne sais pas' }
+      : { start: '▶ Start', speak: '🎤 Speak', stop: '⏹ I’m done', listening: 'Listening…', think: '…', again: 'I didn’t hear you. Try again!', type: 'Type your answer', send: 'Send', grading: 'Eli and Joe are checking your answers…', skip: 'I don’t know' };
+    var ctrl = root.querySelector('#ejc'), prog = root.querySelector('#ejp');
+    function dots() { var h = ''; for (var i = 0; i < o.turns; i++) h += '<i class="' + (i < turn ? 'on' : '') + '"></i>'; prog.innerHTML = h; }
+    return new Promise(function (resolve, reject) {
+      ui.bubble(L === 'fr' ? 'Bonjour ! Nous sommes Eli et Joe. 👋' : 'Hi! We are Eli and Joe. 👋');
+      ctrl.innerHTML = '<button class="ej-btn" type="button" id="ejgo">' + T.start + '</button>' + (typed ? '<p class="ej-live">' + (L === 'fr' ? 'Ce navigateur ne peut pas utiliser le micro : tu vas écrire tes réponses.' : 'This browser cannot use the microphone: you will type your answers.') + '</p>' : '');
+      setTimeout(function () { ui.wave('eli'); setTimeout(function () { ui.wave('joe'); }, 500); }, 300);
+      dots();
+      root.querySelector('#ejgo').onclick = function () { aiTurn(); };
+      function fail(e) {
+        ui.bubble(e === 'code' ? 'Your student code did not work.' : e === 'device' ? 'Your code is active on another device.' : (L === 'fr' ? 'Eli et Joe ne répondent pas. Vérifie ton internet.' : 'Eli and Joe are not answering. Check your internet.'));
+        ctrl.innerHTML = '<button class="ej-btn ghost" type="button" id="ejre">↺ ' + (L === 'fr' ? 'Réessayer' : 'Try again') + '</button>';
+        root.querySelector('#ejre').onclick = function () { aiTurn(); };
+      }
+      function aiTurn() {
+        ctrl.innerHTML = '<p class="ej-live">' + T.think + '</p>'; ui.bubble('<span class="ej-live">…</span>');
+        ai(o.code, msgs).then(function (t) {
+          msgs.push({ role: 'assistant', content: t }); var r = parse(t);
+          conv.push({ who: r.who, t: r.say });
+          if (r.mood === 'happy' && turn > 0) ui.cheer(Math.random() < .5 ? 'eli' : 'joe');
+          ui.bubble('<b>' + r.who + ':</b> ' + esc(r.say));
+          return say(ui, L, r.who, r.say).then(function () { if (turn >= o.turns) return finish(); studentTurn(r); });
+        }).catch(fail);
+      }
+      function studentTurn(r) {
+        if (typed) {
+          ctrl.innerHTML = '<div class="ej-type"><input id="ejt" placeholder="' + T.type + '" autocomplete="off"><button class="ej-btn" type="button" id="ejs">' + T.send + '</button></div><button class="ej-btn ghost" type="button" id="ejk">' + T.skip + '</button>';
+          var go = function (v) { answer(v, null); };
+          root.querySelector('#ejs').onclick = function () { go(root.querySelector('#ejt').value.trim()); };
+          root.querySelector('#ejt').onkeydown = function (e) { if (e.key === 'Enter') go(this.value.trim()); };
+          root.querySelector('#ejk').onclick = function () { go(''); };
+          return;
+        }
+        var misses = 0;
+        ctrl.innerHTML = '<button class="ej-btn" type="button" id="ejm">' + T.speak + '</button><div class="ej-live" id="ejl"></div><button class="ej-btn ghost" type="button" id="ejk">' + T.skip + '</button>';
+        root.querySelector('#ejk').onclick = function () { answer('', null); };
+        var btn = root.querySelector('#ejm'), live = root.querySelector('#ejl');
+        btn.onclick = listen;
+        if (o.autoMic !== false) setTimeout(listen, 250);
+        function listen() {
+          if (S) S.cancel();
+          var rec = new SR(), finals = [], cf = [], interim = '', quiet = null, stopped = false;
+          rec.lang = L === 'fr' ? 'fr-FR' : 'en-US'; rec.continuous = true; rec.interimResults = true; rec.maxAlternatives = 1;
+          btn.textContent = T.stop; btn.classList.add('rec'); live.textContent = T.listening; ui.listen(true);
+          btn.onclick = function () { stopped = true; try { rec.stop(); } catch (e) {} };
+          function arm(ms) { clearTimeout(quiet); quiet = setTimeout(function () { try { rec.stop(); } catch (e) {} }, ms); }
+          rec.onresult = function (e) {
+            interim = '';
+            for (var i = e.resultIndex; i < e.results.length; i++) {
+              var a = e.results[i][0];
+              if (e.results[i].isFinal) { finals.push(a.transcript); if (a.confidence > 0) cf.push(a.confidence); } else interim += ' ' + a.transcript;
+            }
+            live.textContent = '“' + (finals.join(' ') + ' ' + interim).trim() + '”'; arm(2600);
+          };
+          rec.onerror = function (e) { if (e.error === 'not-allowed' || e.error === 'service-not-allowed') { typed = true; live.textContent = L === 'fr' ? 'Le micro est bloqué. Écris ta réponse.' : 'The microphone is blocked. Type your answer.'; studentTurn(r); } };
+          rec.onend = function () {
+            clearTimeout(quiet); ui.listen(false); btn.classList.remove('rec'); btn.textContent = T.speak; btn.onclick = listen;
+            if (typed) return;
+            var t = (finals.join(' ') + ' ' + (finals.length ? '' : interim)).trim();
+            if (!t) { misses++; live.textContent = T.again; if (misses >= 3) answer('', null); return; }
+            cf.forEach(function (c) { confs.push(c); });
+            answer(t, cf.length ? cf.reduce(function (a, b) { return a + b; }, 0) / cf.length : null);
+          };
+          try { rec.start(); arm(9000); } catch (e) {}
+        }
+      }
+      function answer(t, c) {
+        turn++; dots();
+        conv.push({ who: 'Me', t: t || '(no answer)' });
+        ui.bubble('<b>' + (L === 'fr' ? 'Moi' : 'Me') + ':</b> ' + esc(t || '…'));
+        msgs.push({ role: 'user', content: (t ? 'Student: ' + t : 'Student: (no answer / did not understand)') + (turn >= o.turns ? '\nLAST TURN' : '\n(turn ' + turn + ' of ' + o.turns + ')') });
+        if (msgs.length > 36) msgs.splice(1, 2);
+        aiTurn();
+      }
+      function finish() {
+        ctrl.innerHTML = '<p class="ej-live">' + T.grading + '</p>';
+        var conf = confs.length ? confs.reduce(function (a, b) { return a + b; }, 0) / confs.length : null;
+        var answered = conv.filter(function (c) { return c.who === 'Me' && c.t !== '(no answer)'; }).length;
+        var p = answered ? grade(Object.assign({}, o, { typed: typed }), conv, conf) : Promise.resolve({ crit: { fluency: 0, vocabulary: 0, grammar: 0, pronunciation: 0 }, comment: '', teacher: 'El estudiante no contestó.' });
+        p.catch(function () { return { crit: { fluency: 0, vocabulary: 0, grammar: 0, pronunciation: 0 }, comment: '', teacher: 'No se pudo calificar automáticamente: revisa la conversación.', failed: true }; })
+          .then(function (g) {
+            var c = g.crit, sum = c.fluency + c.vocabulary + c.grammar + c.pronunciation;
+            var res = { score: Math.round(25 * sum / 20 * 2) / 2, crit: c, comment: g.comment, teacher: g.teacher, conv: conv, typed: typed, heard: conf, failed: !!g.failed };
+            if (o.mode !== 'exam') showResult(res);
+            ctrl.innerHTML = '';
+            resolve(res);
+          });
+      }
+      function showResult(res) {
+        var names = L === 'fr' ? ['Fluidité', 'Vocabulaire', 'Grammaire', 'Prononciation'] : ['Fluency', 'Vocabulary', 'Grammar', 'Pronunciation'];
+        root.querySelector('#ejr').innerHTML = '<div class="ej-res"><h3 style="margin:0 0 6px">🗣️ ' + res.score + ' / 25</h3>' +
+          ['fluency', 'vocabulary', 'grammar', 'pronunciation'].map(function (k, i) { return '<div class="crit"><span>' + names[i] + '</span><span class="bar"><span style="width:' + (res.crit[k] * 20) + '%"></span></span><span>' + res.crit[k] + '/5</span></div>'; }).join('') +
+          (res.comment ? '<p>💬 ' + esc(res.comment) + '</p>' : '') + '</div>';
+        ui.cheer('eli'); setTimeout(function () { ui.cheer('joe'); }, 400);
+      }
+    });
+  }
+  window.EliTalk = { mount: mount, preview: function (root) { var ui = stage(root); return ui; } };
+})();

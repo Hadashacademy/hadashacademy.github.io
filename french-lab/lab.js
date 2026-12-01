@@ -97,7 +97,7 @@
     h += '<div class="tabpane" data-pane="ecouter">' + storySec(u) + vocabSec(u) + gameSec(u) + listenSec(u) + videoSec(u) + '</div>' +
       '<div class="tabpane" data-pane="lire">' + soundSec(u) + readSec(u) + '</div>' +
       '<div class="tabpane" data-pane="ecrire">' + traceSec(u) + orderSec(u) + '</div>' +
-      '<div class="tabpane" data-pane="parler">' + retellSec(u) + jelisSec(u) + talkSec(u) + sunnySec(u) + '</div>' + reviewSec(u);
+      '<div class="tabpane" data-pane="parler"><section class="card elicta"><div class="elipics"><img src="/eli/eli.webp" alt=""><img src="/eli/joe.webp" alt=""></div><div><h2>🗣️ Parle avec Eli et Joe <small>Talk with Eli and Joe</small></h2><p class="hint">Eli and Joe ask you questions in French about this unit. Answer with your voice! (Student code needed.)</p><a class="btn" href="/eli/?lang=fr&unit=' + N + '">Commencer ▶</a></div></section>' + retellSec(u) + jelisSec(u) + talkSec(u) + sunnySec(u) + '</div>' + reviewSec(u);
     var prev = N > 1 ? '<a class="btn ghost" href="../unit-' + (N - 1) + '/">← Unité ' + (N - 1) + '</a>' : '';
     var next = N < 6 ? '<a class="btn" href="../unit-' + (N + 1) + '/">Unité ' + (N + 1) + ' →</a>' : '<a class="btn" href="../#delf">Mon petit DELF →</a>';
     h += '<div style="display:flex;justify-content:space-between;margin-top:22px">' + prev + next + '</div><footer>Lecture amusante avec Maman · Volume 1 · Hadash Academy</footer></main>';

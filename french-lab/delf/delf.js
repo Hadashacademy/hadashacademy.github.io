@@ -231,9 +231,28 @@
   function intro() {
     var s = SK[ST.si]; stopTimer();
     app.innerHTML = runHead() + '<main class="wrap"><section class="card sect"><div class="bigi">' + s[1] + '</div><h2>' + s[2] + '</h2><p class="hint">' + s[3] + ' · ' + ST.per + ' questions' + (ST.mode === 'exam' ? ' · ⏱ ' + Math.round(TIME[ST.kind === 'full' ? 'full' : 'unit'][s[0]] / 60) + ' minutes' : '') + '</p>' +
-      (s[0] === 'po' && !SR ? '<p class="warn">This browser cannot hear the microphone. Mama will listen and give the points (✔ / ~ / ✗).</p>' : '') +
+      (s[0] === 'po' && ST.who.code ? '<p class="hint">🗣️ You will talk with <b>Eli and Joe</b>! They ask questions in French and you answer with your voice.</p>' + (!SR ? '<p class="warn">This browser cannot use the microphone, so you will type your answers. Chrome or Edge is better.</p>' : '') :
+       s[0] === 'po' && !SR ? '<p class="warn">This browser cannot hear the microphone. Mama will listen and give the points (✔ / ~ / ✗).</p>' : '') +
       '<button class="btn" id="go">Commencer ▶</button></section></main>';
-    $('#go').onclick = function () { ST.qi = 0; if (ST.mode === 'exam') startTimer(TIME[ST.kind === 'full' ? 'full' : 'unit'][s[0]]); ask(); };
+    $('#go').onclick = function () { ST.qi = 0; if (s[0] === 'po' && ST.who.code && window.EliTalk) return eliPO(); if (ST.mode === 'exam') startTimer(TIME[ST.kind === 'full' ? 'full' : 'unit'][s[0]]); ask(); };
+  }
+  /* Production orale con Eli y Joe (IA): entretien dirigé, goûts y description, como el DELF Prim */
+  function eliPO() {
+    stopTimer();
+    var us = ST.unit ? [D.units[ST.unit - 1]] : D.units, qs = ['Comment tu t’appelles ?', 'Tu as quel âge ?', 'Tu as un frère ou une sœur ?', 'Qu’est-ce que tu aimes manger ?', 'Tu n’aimes pas quoi ?', 'Décris ta famille.', 'C’est quelle couleur, ton sac ?', 'Qu’est-ce que tu fais le matin ?'], words = [];
+    us.forEach(function (u) {
+      u.talk.lines.forEach(function (l) { if (l[0] === 'Maman' && /\?/.test(l[1])) qs.push(l[1]); });
+      (u.talk.ask || []).forEach(function (q) { qs.push(q); });
+      u.vocab.forEach(function (v) { words.push(bare(v.w)); });
+    });
+    app.innerHTML = runHead().replace('<span id="tm" class="tm"></span>', '') + '<main class="wrap"><section class="card"><p class="hint">🗣️ Talk with <b>Eli and Joe</b> in French. Listen to their question, tap 🎤 and answer. Short sentences are perfect!</p><div id="eli"></div></section></main>';
+    window.EliTalk.mount($('#eli'), {
+      lang: 'fr', level: 'DELF Prim A1.1', age: 'children 6–8 years old who speak English and are beginners in French; use VERY simple French, 3 to 6 words per question',
+      topic: us.map(function (u) { return u.fr + ' (' + u.en + ')'; }).join(', ') + '. Like the DELF Prim oral exam: personal questions, likes and dislikes, a simple description',
+      words: words.slice(0, 40), questions: qs.slice(0, 14), turns: ST.kind === 'full' ? 5 : 4, mode: ST.mode === 'exam' ? 'exam' : 'practice', code: ST.who.code
+    }).then(function (res) {
+      ST.eli = res; ST.si++; if (ST.si >= SK.length) finish(); else intro();
+    });
   }
   function runHead() {
     var s = SK[ST.si];
@@ -443,11 +462,13 @@
       var items = ST.log.filter(function (l) { return l.sk === s[0]; }), max = ST.per * 3, got = 0;
       items.forEach(function (l) { got += l.f * l.lv; if (l.f < 0.75 && l.u) review[l.u] = (review[l.u] || 0) + 1; });
       sc[s[0]] = Math.round(25 * got / max * 2) / 2;
+      if (s[0] === 'po' && ST.eli) { sc.po = ST.eli.score; if (sc.po < 12.5) (ST.unit ? [ST.unit] : [1, 2, 3, 4, 5, 6]).forEach(function (n) { if (ST.unit) review[n] = (review[n] || 0) + 1; }); }
     });
     var total = Math.round((sc.co + sc.ce + sc.pe + sc.po) * 2) / 2, pass = total >= 50 && SK.every(function (s) { return sc[s[0]] >= 5; });
     var lvl = pass ? 'Prête pour le DELF Prim A1.1' : total >= 35 ? 'Presque prête' : 'On continue à pratiquer';
     var rev = Object.keys(review).sort(function (a, b) { return review[b] - review[a]; }).map(Number);
-    var res = { id: Date.now().toString(36), code: ST.who.code || '', kind: ST.kind, mode: ST.mode, date: new Date().toISOString(), co: sc.co, ce: sc.ce, pe: sc.pe, po: sc.po, total: total, pass: pass, level: lvl, review: rev, leaves: ST.leaves.length, leaveTimes: ST.leaves.slice(0, 20), mins: Math.round((Date.now() - ST.t0) / 60000) };
+    var res = { id: Date.now().toString(36), code: ST.who.code || '', kind: ST.kind, mode: ST.mode, date: new Date().toISOString(), co: sc.co, ce: sc.ce, pe: sc.pe, po: sc.po, total: total, pass: pass, level: lvl, review: rev, leaves: ST.leaves.length, leaveTimes: ST.leaves.slice(0, 20), mins: Math.round((Date.now() - ST.t0) / 60000),
+      crit: ST.eli ? ST.eli.crit : null, note: ST.eli ? ST.eli.teacher : '', conv: ST.eli ? ST.eli.conv.slice(0, 30).map(function (c) { return { who: c.who, t: String(c.t).slice(0, 300) }; }) : [] };
     var all = store('fl-delf-results') || []; all.push(res); store('fl-delf-results', all.slice(-60));
     var sent = '';
     if (res.code) { var pend = store('fl-delf-pending') || []; pend.push(res); store('fl-delf-pending', pend); sendPending(function (okN) { var s = $('#sent'); if (s) s.innerHTML = okN ? '✅ Saved for your teacher.' : '💾 Saved on this device. It will be sent to your teacher later.'; }); sent = '<p class="hint" id="sent">Sending to your teacher…</p>'; }

@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Talk with Eli and Joe · Hadash Academy</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/english-lab/exam/exam.css?v=1">
+<link rel="stylesheet" href="eli.css?v=1">
+<script src="/english-lab/voices.js?v=1"></script>
+</head>
+<body>
+<header class="top"><div class="wrap"><div class="bar">HADASH ACADEMY · SPEAKING PRACTICE</div><h1>🗣️ Talk with Eli and Joe</h1><p>Practice speaking English or French. Eli and Joe ask you questions about your book.</p></div></header>
+<main class="wrap" id="app"></main>
+<script src="eli.js?v=1"></script>
+<script>
+/* Práctica de speaking con Eli y Joe (IA del puente de Sunny). Necesita el código de estudiante.
+   Enlaces directos: /eli/?lang=fr&unit=3 (French Lab) · /eli/?lang=en&book=teen-a1&unit=7 (English Lab) */
+(function(){
+'use strict';
+var URL_='https://hadash-sunny.dream-inenglish25.workers.dev/',app=document.getElementById('app'),q=new URLSearchParams(location.search);
+var BOOKS=[['junior-a1','Junior A1'],['junior-a2','Junior A2'],['junior-b1','Junior B1'],['teen-a1','Teen A1'],['teen-a2','Teen A2'],['teen-b1','Teen B1']];
+function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
+function $(s){return document.querySelector(s)}
+function get(k){try{return JSON.parse(localStorage.getItem(k)||'null')}catch(e){return null}}
+function set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}
+function dev(){var d=get('hadash-device');if(!/^[a-z0-9-]{16,64}$/i.test(d||'')){d=crypto.randomUUID?crypto.randomUUID():Date.now().toString(16)+Math.random().toString(16).slice(2)+'abcdef';set('hadash-device',d)}return d}
+function load(src,cb){var s=document.createElement('script');s.src=src;s.onload=cb;document.head.appendChild(s)}
+var code=get('hadash-sunny-code')||'',P={lang:q.get('lang')||get('eli-lang')||'en',book:q.get('book')||get('eli-book')||'teen-a1',unit:+(q.get('unit')||get('eli-unit')||1)};
+
+function login(msg){
+  app.innerHTML='<section class="card"><h2>🎫 Your student code</h2>'+(msg?'<p class="warn">'+esc(msg)+'</p>':'')+'<p class="hint">Eli and Joe are for Hadash Academy students. Type your code to start.</p>'+
+  '<form class="row" id="lf"><input id="lc" value="'+esc(code)+'" placeholder="HADASH-…" autocomplete="off"><button class="btn">Start</button></form></section>';
+  $('#lf').onsubmit=function(e){e.preventDefault();var v=$('#lc').value.trim().toUpperCase();if(!v)return;
+    fetch(URL_,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({code:v,device:dev(),action:'check'})}).then(function(r){
+      if(r.status===401)return login('That code did not work. Ask your teacher.');if(r.status===409)return login('This code is active on another device. Ask your teacher to release it.');
+      code=v;set('hadash-sunny-code',v);menu()}).catch(function(){code=v;set('hadash-sunny-code',v);menu()})};
+}
+function menu(){
+  app.innerHTML='<section class="card"><h2>1 · Language</h2><div class="seg"><button type="button" data-l="en">🇺🇸 English</button><button type="button" data-l="fr">🇫🇷 Français</button></div>'+
+  '<div id="pick" style="margin-top:14px"></div><button class="btn big" id="go" style="margin-top:16px">Talk with Eli and Joe ▶</button></section>';
+  function seg(){document.querySelectorAll('.seg button').forEach(function(b){b.setAttribute('aria-pressed',b.dataset.l===P.lang)});pick()}
+  document.querySelectorAll('.seg button').forEach(function(b){b.onclick=function(){P.lang=b.dataset.l;set('eli-lang',P.lang);seg()}});
+  function pick(){
+    var box=$('#pick');
+    if(P.lang==='fr'){load('/french-lab/data.js?v=2',function(){var U=window.FL.units;P.unit=Math.min(Math.max(P.unit,1),U.length);
+      box.innerHTML='<label class="field">2 · Unité<select id="un">'+U.map(function(u){return '<option value="'+u.n+'">Unité '+u.n+' · '+esc(u.fr)+'</option>'}).join('')+'</select></label>';$('#un').value=P.unit;$('#un').onchange=function(){P.unit=+this.value;set('eli-unit',P.unit)}});return}
+    box.innerHTML='<div class="grid2"><label>2 · Book<select id="bk">'+BOOKS.map(function(b){return '<option value="'+b[0]+'">'+b[1]+'</option>'}).join('')+'</select></label><label>3 · Unit<select id="un"></select></label></div>';
+    $('#bk').value=P.book;
+    function units(){window.EXBANK=null;load('/english-lab/exam/bank/'+P.book+'.js?v=1',function(){var U=window.EXBANK.units;P.unit=Math.min(Math.max(P.unit,1),U.length);
+      $('#un').innerHTML=U.map(function(u){return '<option value="'+u.n+'">'+u.n+' · '+esc(u.t)+'</option>'}).join('');$('#un').value=P.unit;P.bank=window.EXBANK})}
+    $('#bk').onchange=function(){P.book=this.value;set('eli-book',P.book);P.unit=1;units()};$('#un').onchange=function(){P.unit=+this.value;set('eli-unit',P.unit)};units();
+  }
+  seg();
+  $('#go').onclick=talk;
+}
+function talk(){
+  var o={mode:'practice',code:code,turns:5};
+  if(P.lang==='fr'){var u=window.FL.units[P.unit-1];var qs=['Comment tu t’appelles ?','Tu as quel âge ?','Qu’est-ce que tu aimes ?'];
+    u.talk.lines.forEach(function(l){if(l[0]==='Maman'&&/\?/.test(l[1]))qs.push(l[1])});(u.talk.ask||[]).forEach(function(x){qs.push(x)});
+    Object.assign(o,{lang:'fr',level:'A1.1 (DELF Prim)',age:'children 6–8 years old who speak English and are beginners in French; use VERY simple French',topic:u.fr+' ('+u.en+')',words:u.vocab.map(function(v){return v.w.replace(/\s*\(.*\)/,'')}),questions:qs,turns:4})}
+  else{var b=P.bank||window.EXBANK,un=b.units.filter(function(x){return x.n===P.unit})[0];
+    Object.assign(o,{lang:'en',level:P.book.slice(-2).toUpperCase(),age:/^junior/.test(P.book)?'children 8–11 years old':'teenagers 12–16 years old',topic:un.t+(un.sub?' ('+un.sub+')':''),words:un.words,questions:un.talk})}
+  app.innerHTML='<section class="card"><div id="eli"></div><div class="row" style="justify-content:center;margin-top:10px"><button class="btn ghost" id="bk2">← Change unit</button></div></section>';
+  $('#bk2').onclick=function(){if(window.speechSynthesis)speechSynthesis.cancel();menu()};
+  EliTalk.mount($('#eli'),o).then(function(){
+    var c=document.createElement('div');c.className='row';c.style.cssText='justify-content:center;margin-top:12px';c.innerHTML='<button class="btn" id="again">↺ Talk again</button>';
+    $('#eli').appendChild(c);$('#again').onclick=talk;
+  });
+}
+code?menu():login();
+})();
+</script>
+</body>
+</html>

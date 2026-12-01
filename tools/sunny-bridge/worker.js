@@ -142,6 +142,8 @@ export default {
       if (!id) return json({ error: "bad_request" }, 400);
       const sc = v => v === null || v === undefined ? null : Math.max(0, Math.min(25, Math.round(Number(v) * 2) / 2 || 0));
       const txt = (v, n) => String(v || "").replace(/[<>]/g, "").slice(0, n);
+      const conv = (Array.isArray(r.conv) ? r.conv : []).slice(0, 30).map(c => ({ who: txt(c && c.who, 8), t: txt(c && c.t, 300) }));
+      const crit = r.crit && typeof r.crit === "object" ? Object.fromEntries(["fluency", "vocabulary", "grammar", "pronunciation"].map(k => [k, Math.max(0, Math.min(5, Math.round(Number(r.crit[k]) * 2) / 2 || 0))])) : null;
       const clean = {
         rid: txt(r.id, 20), code, date: txt(r.date, 30), title: txt(r.title, 80), book: txt(r.book, 12), mode: r.mode === "practice" ? "practice" : "exam",
         l: sc(r.l), r: sc(r.r), w: sc(r.w), s: sc(r.s), total: Math.max(0, Math.min(100, parseInt(r.total, 10) || 0)),
@@ -150,6 +152,7 @@ export default {
         leaveTimes: (Array.isArray(r.leaveTimes) ? r.leaveTimes : []).map(t => txt(t, 8)).slice(0, 20),
         mins: Math.max(0, Math.min(600, parseInt(r.mins, 10) || 0)), noMic: !!r.noMic,
         texts: (Array.isArray(r.texts) ? r.texts : []).slice(0, 6).map(t => ({ k: t && t.k === "s" ? "s" : "w", q: txt(t && t.q, 200), a: txt(t && t.a, 700) })),
+        conv, crit, note: txt(r.note, 400),
       };
       const key = "examres:" + id;
       const list = (await env.DEVICES.get(key, "json")) || [];
@@ -163,6 +166,8 @@ export default {
       const r = body.result || {};
       const num = (v, max) => Math.max(0, Math.min(max, Math.round(Number(v) * 2) / 2 || 0));
       const txt = (v, n) => String(v || "").replace(/[<>]/g, "").slice(0, n);
+      const conv = (Array.isArray(r.conv) ? r.conv : []).slice(0, 30).map(c => ({ who: txt(c && c.who, 8), t: txt(c && c.t, 300) }));
+      const crit = r.crit && typeof r.crit === "object" ? Object.fromEntries(["fluency", "vocabulary", "grammar", "pronunciation"].map(k => [k, Math.max(0, Math.min(5, Math.round(Number(r.crit[k]) * 2) / 2 || 0))])) : null;
       const clean = {
         id: txt(r.id, 20), date: txt(r.date, 30), kind: /^(full|unit-[1-6])$/.test(r.kind) ? r.kind : "full",
         mode: r.mode === "exam" ? "exam" : "practice",
@@ -172,6 +177,7 @@ export default {
         leaves: Math.max(0, Math.min(999, parseInt(r.leaves, 10) || 0)),
         leaveTimes: (Array.isArray(r.leaveTimes) ? r.leaveTimes : []).map(t => txt(t, 8)).slice(0, 20),
         mins: Math.max(0, Math.min(600, parseInt(r.mins, 10) || 0)),
+        conv, crit, note: txt(r.note, 400),
       };
       const key = "delf:" + code;
       const list = (await env.DEVICES.get(key, "json")) || [];

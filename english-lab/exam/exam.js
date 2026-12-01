@@ -160,13 +160,13 @@
   function intro() {
     stopTimer(); var s = SK[ST.si];
     app.innerHTML = runHead() + '<main class="wrap"><section class="card sect"><div class="bigi">' + s[1] + '</div><h2>' + s[2] + '</h2><p class="hint">' + CFG.per + ' questions' + (ST.exam ? ' · ⏱ ' + Math.round(CFG.min / 4 * 10) / 10 + ' minutes' : '') + '</p>' +
-      (s[0] === 's' && !SR ? '<p class="warn">This browser cannot use the microphone, so this part will not be scored. Your teacher will see it.</p>' : '') +
+      (s[0] === 's' ? '<p class="hint">🗣️ You will talk with <b>Eli and Joe</b>. They ask you questions and you answer with your voice. Speak in full sentences!</p>' + (!SR ? '<p class="warn">This browser cannot use the microphone, so you will type your answers. Your teacher will see it. Chrome or Edge is better.</p>' : '') : '') +
       '<button class="btn" id="go">Start ▶</button></section></main>';
-    $('#go').onclick = function () { ST.qi = 0; if (ST.exam) startTimer(Math.round(CFG.min * 60 / 4)); ask(); };
+    $('#go').onclick = function () { ST.qi = 0; if (s[0] === 's') return eliSpeaking(); if (ST.exam) startTimer(Math.round(CFG.min * 60 / 4)); ask(); };
   }
   function ask() {
     var s = SK[ST.si];
-    if (ST.qi >= CFG.per || (s[0] === 's' && !SR)) { ST.si++; if (ST.si >= SK.length) return finish(); return intro(); }
+    if (ST.qi >= CFG.per) { ST.si++; if (ST.si >= SK.length) return finish(); return intro(); }
     var it = nextItem(s[0]);
     if (!it) { ST.qi = CFG.per; return ask(); }
     ST.cur = it; ST.answered = false;
@@ -285,6 +285,23 @@
     }
   }
 
+  /* ---------- Speaking con Eli y Joe (IA del puente de Sunny) ---------- */
+  function eliSpeaking() {
+    stopTimer();
+    var us = units(), qs = [], words = [];
+    us.forEach(function (u) { u.talk.forEach(function (t) { qs.push(t); }); (u.words || []).forEach(function (w) { words.push(w); }); });
+    var junior = /^junior/.test(CFG.book), lvl = CFG.book.slice(-2).toUpperCase();
+    app.innerHTML = runHead().replace(/<span id="tm" class="tm"><\/span>/, '') + '<main class="wrap"><section class="card"><div id="eli"></div></section></main>';
+    window.EliTalk.mount($('#eli'), {
+      lang: 'en', level: lvl, age: junior ? 'children 8–11 years old' : 'teenagers 12–16 years old', topic: us.map(function (u) { return u.t; }).join(', '),
+      words: shuffle(words).slice(0, 30), questions: shuffle(qs).slice(0, 12), turns: Math.max(3, CFG.per), mode: ST.exam ? 'exam' : 'practice', code: WHO.code
+    }).then(function (res) {
+      ST.eli = res;
+      us.forEach(function (u) { ST.log.push({ sk: 's', lv: 3, u: u.n, f: res.score / 25, eli: 1 }); });
+      ST.si++; if (ST.si >= SK.length) finish(); else intro();
+    });
+  }
+
   /* ---------- tiempo ---------- */
   function startTimer(sec) { stopTimer(); ST.left = sec; ST.timer = setInterval(function () { ST.left--; tick(); if (ST.left <= 0) { stopTimer(); timeUp(); } }, 1000); }
   function stopTimer() { if (ST && ST.timer) { clearInterval(ST.timer); ST.timer = null; } }
@@ -328,18 +345,20 @@
   function tip(t) { var w = $('.tip') || document.createElement('div'); w.className = 'tip'; w.textContent = t; document.body.appendChild(w); clearTimeout(w._t); w._t = setTimeout(function () { w.remove(); }, 1800); }
 
   /* ---------- resultado ---------- */
+  function us0() { return units(); }
   function finish() {
     stopTimer(); ST.finished = true; secureOff(); if (S) S.cancel();
     var sc = {}, review = {}, evaluated = 0, sum = 0;
     SK.forEach(function (s) {
       var items = ST.log.filter(function (l) { return l.sk === s[0]; });
-      if (s[0] === 's' && ST.noMic) { sc.s = null; return; }
+      if (s[0] === 's' && ST.eli) { sc.s = ST.eli.score; if (ST.eli.score < 12.5) us0().forEach(function (u) { review[u.n] = (review[u.n] || 0) + 1; }); evaluated++; sum += sc.s; return; }
       var got = 0; items.forEach(function (l) { got += l.f * l.lv; if (l.f < 0.75 && l.u) review[l.u] = (review[l.u] || 0) + 1; });
       sc[s[0]] = Math.round(25 * got / (CFG.per * 3) * 2) / 2; evaluated++; sum += sc[s[0]];
     });
     var total = evaluated ? Math.round(sum * 100 / (25 * evaluated)) : 0;
     var rev = Object.keys(review).sort(function (a, b) { return review[b] - review[a]; }).map(Number).slice(0, 6);
-    var res = { id: Date.now().toString(36) + rnd(1e4).toString(36), exam: CFG.id, title: CFG.title, book: CFG.book, code: WHO.code, date: new Date().toISOString(), l: sc.l, r: sc.r, w: sc.w, s: sc.s, total: total, review: rev, leaves: ST.leaves.length, leaveTimes: ST.leaves.slice(0, 20), mins: Math.round((Date.now() - ST.t0) / 60000), mode: ST.exam ? 'exam' : 'practice', noMic: ST.noMic, texts: ST.texts.slice(0, 6) };
+    var res = { id: Date.now().toString(36) + rnd(1e4).toString(36), exam: CFG.id, title: CFG.title, book: CFG.book, code: WHO.code, date: new Date().toISOString(), l: sc.l, r: sc.r, w: sc.w, s: sc.s, total: total, review: rev, leaves: ST.leaves.length, leaveTimes: ST.leaves.slice(0, 20), mins: Math.round((Date.now() - ST.t0) / 60000), mode: ST.exam ? 'exam' : 'practice', noMic: !!(ST.eli && ST.eli.typed), texts: ST.texts.slice(0, 6),
+      crit: ST.eli ? ST.eli.crit : null, note: ST.eli ? ST.eli.teacher : '', conv: ST.eli ? ST.eli.conv.slice(0, 30).map(function (c) { return { who: c.who, t: String(c.t).slice(0, 300) }; }) : [] };
     var pend = store('el-exam-pending') || []; pend.push(res); store('el-exam-pending', pend.slice(-30));
     app.innerHTML = head('Your result', esc(CFG.title)) +
       '<main class="wrap"><section class="card res"><div class="big ' + (total >= 70 ? 'pass' : total >= 50 ? 'almost' : 'more') + '">' + total + '<small>/ 100</small></div>' +
