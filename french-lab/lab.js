@@ -117,7 +117,7 @@
   }
   function goHash() {
     var id = location.hash.slice(1);
-    if (!N) { var el = id && document.getElementById(id); if (el) el.scrollIntoView(); return; }
+    if (!N) { var el0 = id && document.getElementById(id), pn = el0 && el0.closest('.tabpane'); showHub(HTABS.some(function (t) { return t[0] === id; }) ? id : pn ? pn.getAttribute('data-pane') : 'units'); return; }
     var tab = TABS.some(function (t) { return t[0] === id; }) ? id : null, el = null;
     if (!tab && id) { el = document.getElementById(id); var pane = el && el.closest('.tabpane'); if (pane) tab = pane.getAttribute('data-pane'); }
     showTab(tab || store('fl-tab-' + N) || 'ecouter');
@@ -692,23 +692,62 @@
   }
 
   /* ================================================================ INICIO */
+  var HTABS = [['units', '📚', 'Unités', 'Units'], ['pronunciation', '🗣️', 'Prononcer', 'Mama’s guide'], ['words', '🖼️', 'Mes mots', 'All words'], ['delf', '🏅', 'Petit DELF', 'Mini test']];
+  function showHub(t) {
+    stop();
+    $$('.tabs [data-tab]').forEach(function (b) { b.setAttribute('aria-selected', b.getAttribute('data-tab') === t); });
+    $$('.tabpane').forEach(function (p) { p.hidden = p.getAttribute('data-pane') !== t; });
+  }
+  /* guía de pronunciación en tarjetas: inglés + español, un grupo a la vez */
+  var PRON_ES = {
+    'a': 'como la “a” de casa', 'i': 'como la “i” de sí', 'o': 'como la “o” de foto', 'u': 'di “i” con los labios redondos, como para silbar',
+    'ou': 'como la “u” de luna', 'é': 'como la “e” de mesa, cerradita', 'è / ê': 'una “e” abierta, con la boca más abierta', 'e': 'una “e” muy suave; al final casi no suena',
+    'au / eau': 'como la “o”', 'oi': 'como “ua” en guapo', 'eu': 'di “e” con los labios redondos',
+    'on': '“on” por la nariz, sin decir la n', 'an / en': '“an” por la nariz, sin decir la n', 'in / ain': '“en” por la nariz, sin decir la n', 'un': 'casi igual que in',
+    'j / g (+e, i)': 'como la “y” de los argentinos (yo = “sho”), pero suave', 'ch': 'como cuando pides silencio: ¡shhh!', 'r': 'una “r” suave en la garganta, parecida a una “j” muy suave',
+    'gn': 'como la ñ', 'qu': 'como la “k” (igual que en queso)', 'h': 'no suena nunca, igual que en español'
+  };
+  var SILENT_ES = ['La última consonante casi nunca suena: salut (sa-LÚ), petit (pe-TÍ), les chats (le SHA).', 'Pero la C, la R, la F y la L del final sí suenan casi siempre: avec, bonjour, neuf, il.', 'Liaison: la consonante muda se une con la vocal que sigue: les amis = le-sa-MÍ.', 'El acento va parejo, con un poquito más de fuerza en la última sílaba: ba-NANE, cho-co-LAT.'];
+  var SILENT_EX = [['salut', 'petit', 'les chats'], ['avec', 'bonjour', 'neuf'], ['les amis', 'vous avez'], ['banane', 'chocolat']];
+  function pronSec() {
+    var groups = D.pron.map(function (g) { return g[0]; }).concat(['Silent letters', 'Every day']);
+    var ic = { 'Vowels': '🅰️', 'Nose sounds': '👃', 'Consonants': '🔤', 'Silent letters': '🤫', 'Every day': '💬' };
+    var h = '<section class="card" id="pronunciation"><h2>🗣️ Mama’s pronunciation guide</h2>' +
+      '<p class="hint">Choose a group. Tap a card to hear the example word in French, then say it 3 times together.<br><span class="es">Escoge un grupo. Toca una tarjeta para oír la palabra en francés y repítanla 3 veces juntas.</span></p>' +
+      '<div class="pgroups">' + groups.map(function (g, i) { return '<button type="button" class="chip pg" data-g="' + i + '" aria-pressed="' + (i ? 'false' : 'true') + '">' + (ic[g] || '') + ' ' + esc(g) + '</button>'; }).join('') + '</div>';
+    D.pron.forEach(function (g, gi) {
+      h += '<div class="pgrid" data-g="' + gi + '"' + (gi ? ' hidden' : '') + '>' + g[1].map(function (r) {
+        var ex = r[2].split(',')[0].trim();
+        return '<button type="button" class="pcard" data-say="' + esc(ex) + '"><span class="pl">' + esc(r[0]) + '</span><span class="pb"><span class="pex">🔊 <b>' + esc(r[2]) + '</b></span>' +
+          '<span class="pen">' + esc(r[1]) + '</span>' + (PRON_ES[r[0]] ? '<span class="pes">' + esc(PRON_ES[r[0]]) + '</span>' : '') + '</span></button>';
+      }).join('') + '</div>';
+    });
+    var gs = D.pron.length;
+    h += '<div class="pgrid one" data-g="' + gs + '" hidden>' + D.silent.map(function (x, i) {
+      return '<div class="prule"><span class="pnum">' + (i + 1) + '</span><div><p class="pen">' + esc(x) + '</p><p class="pes">' + esc(SILENT_ES[i] || '') + '</p><div class="pexs">' + (SILENT_EX[i] || []).map(function (w) { return '<button type="button" class="chip" data-say="' + esc(w) + '">🔊 ' + esc(w) + '</button>'; }).join('') + '</div></div></div>';
+    }).join('') + '</div>';
+    h += '<div class="pgrid" data-g="' + (gs + 1) + '" hidden>' + D.classroom.map(function (c) { return '<button class="pcard" type="button" data-say="' + esc(c[0]) + '"><span class="pb"><span class="pex">🔊 <b>' + frT(c[0]) + '</b></span><span class="pen">' + esc(c[1]) + '</span></span></button>'; }).join('') + '</div>';
+    return h + '</section>';
+  }
+  function bindPron() {
+    $$('.pg').forEach(function (b) { b.onclick = function () { var g = b.getAttribute('data-g'); $$('.pg').forEach(function (x) { x.setAttribute('aria-pressed', x === b); }); $$('.pgrid').forEach(function (p) { p.hidden = p.getAttribute('data-g') !== g; }); }; });
+  }
   function home() {
     var h = topbar('<div class="hero"><div><h1>French Lab <span>· Lecture amusante avec Maman</span></h1><p>Volume 1 · Niveau A1.1 · For children who speak English — and the moms who learn with them</p></div></div>');
-    h += '<main class="wrap"><nav class="jump"><a href="#units">📚 Units</a><a href="#pronunciation">🗣️ Pronunciation</a><a href="#words">🖼️ All words</a><a href="#delf">🏅 Mon petit DELF</a></nav>';
-    h += '<section id="units" style="scroll-margin-top:70px"><div class="units">' + D.units.map(function (u) {
+    h += '<main class="wrap"><nav class="tabs" role="tablist">' + HTABS.map(function (t) { return '<button type="button" role="tab" data-tab="' + t[0] + '" aria-selected="false"><span class="ti">' + t[1] + '</span><b>' + t[2] + '</b><small>' + t[3] + '</small></button>'; }).join('') + '</nav>';
+    h += '<div class="tabpane" data-pane="units"><section id="units"><div class="units">' + D.units.map(function (u) {
       var st = store('fl-stars-' + u.n) || {}, n = 0; for (var k in st) n += st[k];
       return '<a class="ucard" href="unit-' + u.n + '/" style="--c:' + u.color + ';--s:' + u.soft + '">' + scene(u.hero) + '<small>Unité ' + u.n + '</small><h3>' + frT(u.fr) + '</h3><small>' + esc(u.en) + ' · ' + frT(u.story_title) + '</small><span class="prog">⭐ ' + n + ' / 12</span></a>';
-    }).join('') + '</div></section>';
-    h += '<section class="card" id="pronunciation"><h2>🗣️ Mama’s pronunciation guide</h2><p class="hint">Tap 🔊 to hear each example in French. Say it 3 times together!</p>' +
-      D.pron.map(function (g) { return '<h3 style="margin:12px 0 6px">' + esc(g[0]) + '</h3><table class="pron"><tr><th>Letters</th><th>Sounds like…</th><th>Example</th><th></th></tr>' + g[1].map(function (r) { return '<tr><td class="L">' + esc(r[0]) + '</td><td>' + esc(r[1]) + '</td><td><i>' + esc(r[2]) + '</i></td><td>' + spkBtn(r[2].split(',')[0]) + '</td></tr>'; }).join('') + '</table>'; }).join('') +
-      '<h3 style="margin:14px 0 6px">Silent letters and music</h3><ul>' + D.silent.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul>' +
-      '<h3 style="margin:14px 0 6px">French for every day</h3><div class="glist">' + D.classroom.map(function (c) { return '<button class="gw" type="button" data-say="' + esc(c[0]) + '"><span class="spk">🔊</span><span><b>' + frT(c[0]) + '</b><small>' + esc(c[1]) + '</small></span></button>'; }).join('') + '</div></section>';
+    }).join('') + '</div></section></div>';
+    h += '<div class="tabpane" data-pane="pronunciation">' + pronSec() + '</div>';
     var all = []; D.units.forEach(function (u) { u.vocab.forEach(function (v) { all.push([v, u.n]); }); (u.numbers || []).forEach(function (x) { all.push([{ w: x[0], en: String(x[1]), pic: { emo: x[1] } }, u.n]); }); });
-    h += '<section class="card" id="words"><h2>🖼️ Mes mots <small>French–English word list</small></h2><p class="hint">Can’t read yet? No problem: tap a word to hear it.</p><div class="gfilter">' +
+    h += '<div class="tabpane" data-pane="words"><section class="card" id="words"><h2>🖼️ Mes mots <small>French–English word list</small></h2><p class="hint">Can’t read yet? No problem: tap a word to hear it.</p><div class="gfilter">' +
       '<button class="chip" style="color:var(--navy);border-color:var(--line)" data-u="0" aria-pressed="true">All</button>' + D.units.map(function (u) { return '<button class="chip" style="color:var(--navy);border-color:var(--line)" data-u="' + u.n + '" aria-pressed="false">Unité ' + u.n + '</button>'; }).join('') + '</div><div class="glist" id="glist">' +
-      all.map(function (x) { var v = x[0]; return '<button class="gw" type="button" data-un="' + x[1] + '" data-say="' + esc(v.w.replace(/\s*\(.*\)/, '').split(' / ')[0]) + '">' + (v.pic.emo && /^\d+$/.test(v.pic.emo) ? '<span class="pic"><b style="font-size:26px;color:var(--coral)">' + v.pic.emo + '</b></span>' : pic(v.pic)) + '<span><b>' + art(v.w) + '</b><small>' + esc(v.en) + '</small></span></button>'; }).join('') + '</div></section>';
-    h += delfSec() + '<footer>Lecture amusante avec Maman · Volume 1 · Hadash Academy · Santo Domingo</footer></main>';
-    app.innerHTML = h; bindTop();
+      all.map(function (x) { var v = x[0]; return '<button class="gw" type="button" data-un="' + x[1] + '" data-say="' + esc(v.w.replace(/\s*\(.*\)/, '').split(' / ')[0]) + '">' + (v.pic.emo && /^\d+$/.test(v.pic.emo) ? '<span class="pic"><b style="font-size:26px;color:var(--coral)">' + v.pic.emo + '</b></span>' : pic(v.pic)) + '<span><b>' + art(v.w) + '</b><small>' + esc(v.en) + '</small></span></button>'; }).join('') + '</div></section></div>';
+    h += '<div class="tabpane" data-pane="delf">' + delfSec() + '</div><footer>Lecture amusante avec Maman · Volume 1 · Hadash Academy · Santo Domingo</footer></main>';
+    app.innerHTML = h; bindTop(); bindPron();
+    $$('.tabs [data-tab]').forEach(function (b) { b.onclick = function () { var t = b.getAttribute('data-tab'); if (history.replaceState) history.replaceState(null, '', '#' + t); showHub(t); }; });
+    window.addEventListener('hashchange', goHash);
     $$('.gfilter button').forEach(function (b) { b.onclick = function () { var n = b.getAttribute('data-u'); $$('.gfilter button').forEach(function (x) { x.setAttribute('aria-pressed', x === b); }); $$('#glist .gw').forEach(function (g) { g.style.display = n === '0' || g.getAttribute('data-un') === n ? '' : 'none'; }); }; });
     bindDelf();
   }
@@ -740,5 +779,5 @@
   }
 
   if (N) unitPage(); else home();
-  if (N) goHash(); else if (location.hash) setTimeout(goHash, 60);
+  goHash();
 })();

@@ -185,3 +185,22 @@ section.card{scroll-margin-top:110px}
 .rtbar{display:flex;gap:6px;align-items:center}.rtbar .mic.sm{margin:0 0 0 auto}
 .rtt{margin:0;font-size:13px;font-weight:700;line-height:1.35}
 .rtline .reader,.rtbank .reader{grid-column:1/-1}
+
+/* guía de pronunciación en tarjetas */
+.pgroups{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0 14px}
+.pgroups .chip{color:var(--navy);border-color:var(--line);background:#fff}
+.pgroups .chip[aria-pressed=true]{background:var(--navy);color:#fff;border-color:var(--navy)}
+.pgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:10px}
+.pgrid[hidden]{display:none}.pgrid.one{grid-template-columns:1fr}
+.pcard{display:flex;gap:12px;align-items:center;text-align:left;background:#fff;border:2px solid var(--line);border-radius:18px;padding:12px 14px;cursor:pointer;font-family:inherit;color:var(--navy)}
+.pcard:hover,.pcard:focus-visible{border-color:var(--coral)}
+.pl{flex:0 0 auto;min-width:64px;height:64px;padding:0 8px;border-radius:16px;background:#FFF0EC;color:var(--coral);font-family:Fredoka,sans-serif;font-weight:700;font-size:26px;display:flex;align-items:center;justify-content:center;text-align:center;line-height:1.05}
+.pb{display:flex;flex-direction:column;gap:3px}
+.pex{font-size:19px}.pex b{font-style:italic}
+.pen{font-size:14px;color:var(--navy);margin:0}
+.pes{font-size:14px;color:var(--muted);margin:0}.pes::before{content:"🇪🇸 "}
+.es{color:var(--muted)}
+.prule{display:flex;gap:12px;background:#fff;border:2px solid var(--line);border-radius:18px;padding:14px}
+.pnum{flex:0 0 34px;height:34px;border-radius:50%;background:var(--navy);color:#fff;font-weight:800;display:flex;align-items:center;justify-content:center}
+.prule .pen{font-weight:700;font-size:16px}.pexs{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.pexs .chip{color:var(--navy);border-color:var(--line);background:#FFF8EC}
+.ucard{--c:var(--coral)}
