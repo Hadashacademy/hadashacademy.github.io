@@ -18,6 +18,8 @@
  *                  code from hadashacademy.github.io/maestra so the student can use another device.
  *                  The same namespace keeps the DELF simulator results of each student
  *                  (key "delf:CODE" → list of the last 50 results: scores only, no names).
+ *                  English Lab exams made by the teacher: "exam:ID" (settings), "exams" (index),
+ *                  "examres:ID" (results: scores, writing text and speaking transcript; no names).
  */
 
 const AZURE_ENDPOINT = "https://mercedes-moronta22-1910-resource.openai.azure.com/openai/v1/chat/completions";
@@ -61,6 +63,37 @@ export default {
       return json({ students }, 200);
     }
 
+    // Teacher: English Lab exam generator (page /english-lab/exam/crear/)
+    if (body.action === "exam_create" || body.action === "exam_list") {
+      if (!isTeacher) return json({ error: "invalid_code" }, 401);
+      if (!env.DEVICES) return json({ error: "not_configured" }, 503);
+      const index = (await env.DEVICES.get("exams", "json")) || [];
+      if (body.action === "exam_create") {
+        const e = body.exam || {};
+        const int = (v, a, b, d) => { const n = parseInt(v, 10); return isNaN(n) ? d : Math.max(a, Math.min(b, n)); };
+        const BOOKS = ["junior-a1", "junior-a2", "junior-b1", "teen-a1", "teen-a2", "teen-b1"];
+        const from = int(e.from, 1, 25, 1);
+        const cfg = {
+          title: String(e.title || "English exam").replace(/[<>]/g, "").slice(0, 80),
+          book: BOOKS.includes(e.book) ? e.book : "teen-a1",
+          from, to: int(e.to, from, 25, from), per: int(e.per, 2, 8, 5), min: int(e.min, 5, 120, 40),
+          mode: e.mode === "practice" ? "practice" : "exam", date: new Date().toISOString(),
+        };
+        const abc = "abcdefghjkmnpqrstuvwxyz23456789";
+        let id = ""; const rnd = crypto.getRandomValues(new Uint8Array(8));
+        for (const b of rnd) id += abc[b % abc.length];
+        await env.DEVICES.put("exam:" + id, JSON.stringify(cfg));
+        index.push({ id, title: cfg.title, book: cfg.book, from: cfg.from, to: cfg.to, mode: cfg.mode, date: cfg.date });
+        await env.DEVICES.put("exams", JSON.stringify(index.slice(-200)));
+        return json({ id }, 200);
+      }
+      const exams = await Promise.all(index.map(async x => {
+        const res = (await env.DEVICES.get("examres:" + x.id, "json")) || [];
+        return body.full ? { ...x, results: res } : { ...x, results: res.length };
+      }));
+      return json({ exams }, 200);
+    }
+
     // Teacher tools (page /maestra): list codes and free a code
     if (body.action === "status" || body.action === "release") {
       if (!isTeacher) return json({ error: "invalid_code" }, 401);
@@ -94,6 +127,36 @@ export default {
 
     // Is this device still allowed? (pages ask this when they open)
     if (body.action === "check") return json({ ok: true, role: isTeacher ? "teacher" : "student" }, 200);
+
+    // English Lab exam: open the settings of one exam (student link …/english-lab/exam/?id=ID)
+    if (body.action === "exam_get") {
+      const id = String(body.id || "").replace(/[^a-z0-9]/g, "").slice(0, 12);
+      const cfg = id ? await env.DEVICES.get("exam:" + id, "json") : null;
+      if (!cfg) return json({ error: "not_found" }, 404);
+      return json({ exam: cfg }, 200);
+    }
+    // English Lab exam: save one student's result (scores, writing text, speaking transcript)
+    if (body.action === "exam_save") {
+      const r = body.result || {};
+      const id = String(r.exam || "").replace(/[^A-Za-z0-9]/g, "").slice(0, 12);
+      if (!id) return json({ error: "bad_request" }, 400);
+      const sc = v => v === null || v === undefined ? null : Math.max(0, Math.min(25, Math.round(Number(v) * 2) / 2 || 0));
+      const txt = (v, n) => String(v || "").replace(/[<>]/g, "").slice(0, n);
+      const clean = {
+        rid: txt(r.id, 20), code, date: txt(r.date, 30), title: txt(r.title, 80), book: txt(r.book, 12), mode: r.mode === "practice" ? "practice" : "exam",
+        l: sc(r.l), r: sc(r.r), w: sc(r.w), s: sc(r.s), total: Math.max(0, Math.min(100, parseInt(r.total, 10) || 0)),
+        review: (Array.isArray(r.review) ? r.review : []).map(Number).filter(n => n >= 1 && n <= 25).slice(0, 6),
+        leaves: Math.max(0, Math.min(999, parseInt(r.leaves, 10) || 0)),
+        leaveTimes: (Array.isArray(r.leaveTimes) ? r.leaveTimes : []).map(t => txt(t, 8)).slice(0, 20),
+        mins: Math.max(0, Math.min(600, parseInt(r.mins, 10) || 0)), noMic: !!r.noMic,
+        texts: (Array.isArray(r.texts) ? r.texts : []).slice(0, 6).map(t => ({ k: t && t.k === "s" ? "s" : "w", q: txt(t && t.q, 200), a: txt(t && t.a, 700) })),
+      };
+      const key = "examres:" + id;
+      const list = (await env.DEVICES.get(key, "json")) || [];
+      if (!list.some(x => x.rid === clean.rid)) list.push(clean);
+      await env.DEVICES.put(key, JSON.stringify(list.slice(-300)));
+      return json({ ok: true }, 200);
+    }
 
     // DELF simulator (French Lab): save one practice result for the teacher (scores only)
     if (body.action === "delf_save") {

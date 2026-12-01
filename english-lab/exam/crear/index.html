@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Generador de exámenes · English Lab · Hadash Academy</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../exam.css?v=1">
+</head>
+<body>
+<header class="top"><div class="wrap"><div class="bar">HADASH ACADEMY · ENGLISH LAB · SOLO PARA LA MAESTRA</div><h1>📝 Generador de exámenes</h1><p>Escoge el libro y las unidades, y envía el link a tus estudiantes.</p></div></header>
+<main class="wrap" id="app"></main>
+<script>
+/* Generador de exámenes del English Lab. Solo abre con el código de maestra (se comprueba en el puente de Sunny).
+   Crea el examen con la acción exam_create y entrega el link …/english-lab/exam/?id=XXXX. */
+(function(){
+'use strict';
+var URL_='https://hadash-sunny.dream-inenglish25.workers.dev/',T_KEY='hadash-teacher',app=document.getElementById('app');
+var BOOKS=[['junior-a1','Junior A1'],['junior-a2','Junior A2'],['junior-b1','Junior B1'],['teen-a1','Teen A1'],['teen-a2','Teen A2'],['teen-b1','Teen B1']];
+var BASE=location.origin+'/english-lab/exam/';
+function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
+function $(s){return document.querySelector(s)}
+function dev(){var d;try{d=JSON.parse(localStorage.getItem('hadash-device')||'null')}catch(e){}if(!/^[a-z0-9-]{16,64}$/i.test(d||'')){d=crypto.randomUUID?crypto.randomUUID():Date.now().toString(16)+Math.random().toString(16).slice(2)+'abcdef';try{localStorage.setItem('hadash-device',JSON.stringify(d))}catch(e){}}return d}
+function api(b){return fetch(URL_,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(Object.assign({device:dev()},b))}).then(function(r){return r.json().catch(function(){return{}}).then(function(j){j._status=r.status;return j})})}
+function b64(o){return btoa(unescape(encodeURIComponent(JSON.stringify(o)))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'')}
+var teacher=sessionStorage.getItem(T_KEY)||'',banks={};
+
+function login(msg){
+  app.innerHTML='<section class="card"><h2>🔒 Código de maestra</h2>'+(msg?'<p class="warn">'+esc(msg)+'</p>':'')+
+  '<p class="hint">Este generador es solo para ti. Tus estudiantes nunca lo ven: ellos solo reciben el link del examen.</p>'+
+  '<form class="row" id="lf"><input id="tc" type="password" placeholder="Código de maestra" autocomplete="off"><button class="btn">Entrar</button></form></section>';
+  $('#lf').onsubmit=function(e){e.preventDefault();var c=$('#tc').value.trim().toUpperCase();if(!c)return;
+    api({code:c,action:'status'}).then(function(j){if(j._status===200&&j.codes){teacher=c;sessionStorage.setItem(T_KEY,c);form()}else login('Ese no es el código de maestra.')}).catch(function(){login('No pude comprobar el código. Revisa el internet.')})};
+}
+function loadBank(code,cb){
+  if(banks[code])return cb(banks[code]);
+  var s=document.createElement('script');s.src='../bank/'+code+'.js?v=1';s.onload=function(){banks[code]=window.EXBANK;cb(banks[code])};document.head.appendChild(s);
+}
+var F={title:'',book:'teen-a1',from:1,to:2,per:5,min:40,mode:'exam'};
+function form(){
+  app.innerHTML='<section class="card"><h2>1 · El examen</h2><div class="grid2">'+
+  '<label>Nombre del examen<input id="ft" maxlength="80" placeholder="Ej.: Quiz Units 7–8 · Teen A1"></label>'+
+  '<label>Libro<select id="fb">'+BOOKS.map(function(b){return '<option value="'+b[0]+'">'+b[1]+'</option>'}).join('')+'</select></label>'+
+  '<label>Desde la unidad<select id="ff"></select></label><label>Hasta la unidad<select id="fto"></select></label>'+
+  '<label>Preguntas por habilidad<select id="fp">'+[2,3,4,5,6,8].map(function(n){return '<option>'+n+'</option>'}).join('')+'</select><span class="sumu" id="tot"></span></label>'+
+  '<label>Tiempo total (minutos)<select id="fm">'+[10,15,20,30,40,50,60,75,90].map(function(n){return '<option>'+n+'</option>'}).join('')+'</select></label></div>'+
+  '<div class="field" style="margin-top:12px">Modo<div class="seg"><button type="button" data-m="exam">📝 Examen: tiempo, pantalla completa y aviso si salen</button><button type="button" data-m="practice">🎈 Práctica: sin tiempo, ven la respuesta</button></div></div>'+
+  '<p class="hint" id="mat"></p><p class="hint">Cada examen evalúa las 4 habilidades (listening, reading, writing y speaking), 25 puntos cada una. A cada estudiante le salen preguntas distintas, y se van ajustando a su nivel.</p>'+
+  '<button class="btn big" id="mk">Crear examen y link ▶</button><div id="out"></div></section>'+
+  '<section class="card"><h2>📋 Mis exámenes</h2><p class="hint">Los resultados de cada estudiante los ves en tu <a href="/maestra/">Panel de la maestra</a>.</p><div id="mine">Cargando…</div></section>';
+  $('#fb').value=F.book;$('#fp').value=F.per;$('#fm').value=F.min;$('#ft').value=F.title;
+  function seg(){document.querySelectorAll('.seg button').forEach(function(b){b.setAttribute('aria-pressed',b.dataset.m===F.mode)})}
+  document.querySelectorAll('.seg button').forEach(function(b){b.onclick=function(){F.mode=b.dataset.m;seg()}});seg();
+  function units(){loadBank(F.book,function(B){
+    var o=B.units.map(function(u){return '<option value="'+u.n+'">'+u.n+' · '+esc(u.t)+'</option>'}).join('');
+    $('#ff').innerHTML=o;$('#fto').innerHTML=o;var max=B.units.length;F.from=Math.min(F.from,max);F.to=Math.min(Math.max(F.to,F.from),max);$('#ff').value=F.from;$('#fto').value=F.to;mat()})}
+  function mat(){var B=banks[F.book];if(!B)return;var us=B.units.filter(function(u){return u.n>=F.from&&u.n<=F.to});
+    var c={g:0,tf:0,qa:0,wb:0,s:0,t:0};us.forEach(function(u){c.g+=u.gaps.length;c.tf+=u.tf.length;c.qa+=u.qa.length;u.wb.forEach(function(w){c.wb+=w.qs.length});c.s+=u.sents.length;c.t+=u.talk.length});
+    $('#mat').innerHTML='Material en '+(us.length===1?'la unidad '+F.from:'las unidades '+F.from+'–'+F.to)+': '+c.g+' huecos de diálogo, '+c.wb+' preguntas de listening del workbook, '+(c.tf+c.qa)+' preguntas de lectura, '+c.s+' oraciones y '+c.t+' temas para hablar.';
+    $('#tot').textContent='= '+(F.per*4)+' preguntas en total'}
+  $('#fb').onchange=function(){F.book=this.value;F.from=1;F.to=2;units()};
+  $('#ff').onchange=function(){F.from=+this.value;if(F.to<F.from){F.to=F.from;$('#fto').value=F.to}mat()};
+  $('#fto').onchange=function(){F.to=+this.value;if(F.to<F.from){F.from=F.to;$('#ff').value=F.from}mat()};
+  $('#fp').onchange=function(){F.per=+this.value;mat()};$('#fm').onchange=function(){F.min=+this.value};
+  $('#ft').oninput=function(){F.title=this.value};
+  units();
+  $('#mk').onclick=create;
+  mine();
+}
+function create(){
+  var bk=BOOKS.filter(function(b){return b[0]===F.book})[0][1];
+  var cfg={title:(F.title.trim()||('English exam · '+bk+' · Units '+F.from+'–'+F.to)).slice(0,80),book:F.book,from:F.from,to:F.to,per:F.per,min:F.min,mode:F.mode};
+  $('#mk').disabled=true;
+  api({code:teacher,action:'exam_create',exam:cfg}).then(function(j){
+    if(j._status===200&&j.id)show(BASE+'?id='+j.id,cfg,true);
+    else if(j._status===401){sessionStorage.removeItem(T_KEY);login('Vuelve a escribir tu código de maestra.')}
+    else show(BASE+'?c='+b64(cfg),cfg,false);
+  }).catch(function(){show(BASE+'?c='+b64(cfg),cfg,false)});
+}
+function show(link,cfg,saved){
+  $('#mk').disabled=false;
+  var msg='📝 '+cfg.title+'\nAbre este link en tu celular, escribe tu código de estudiante y haz el examen:\n'+link;
+  $('#out').innerHTML='<h3 style="margin-top:16px">✅ ¡Examen listo!</h3><div class="linkbox"><input id="lk" readonly value="'+esc(link)+'"><button class="btn" id="cp">Copiar</button>'+
+  '<a class="btn ghost" target="_blank" rel="noopener" href="https://wa.me/?text='+encodeURIComponent(msg)+'">WhatsApp</a><a class="btn ghost" target="_blank" rel="noopener" href="'+esc(link)+'">Probarlo</a></div>'+
+  (saved?'':'<p class="warn">El puente de Sunny todavía no tiene la versión nueva, así que este link lleva la configuración dentro y no aparecerá en “Mis exámenes”. Funciona igual, y los resultados te llegarán cuando actualices el puente en Cloudflare.</p>');
+  $('#cp').onclick=function(){var i=$('#lk');i.select();try{navigator.clipboard.writeText(i.value)}catch(e){document.execCommand('copy')}this.textContent='¡Copiado!'};
+  if(saved)mine();
+}
+function mine(){
+  api({code:teacher,action:'exam_list'}).then(function(j){
+    var box=$('#mine');if(!box)return;
+    if(j._status!==200||!Array.isArray(j.exams)){box.innerHTML='<p class="hint">Aquí aparecerán tus exámenes cuando el puente de Sunny tenga la versión nueva.</p>';return}
+    if(!j.exams.length){box.innerHTML='<p class="hint">Todavía no has creado exámenes.</p>';return}
+    box.innerHTML='<ul class="mine">'+j.exams.slice().reverse().map(function(e){var l=BASE+'?id='+e.id;return '<li><span><b>'+esc(e.title)+'</b><br><span class="sumu">'+esc((e.date||'').slice(0,10).split('-').reverse().join('/'))+' · '+(e.mode==='practice'?'🎈 Práctica':'📝 Examen')+' · '+(e.results||0)+' resultado(s)</span></span><span class="row"><button class="btn ghost" data-l="'+esc(l)+'">Copiar link</button></span></li>'}).join('')+'</ul>';
+    box.querySelectorAll('[data-l]').forEach(function(b){b.onclick=function(){try{navigator.clipboard.writeText(b.dataset.l)}catch(e){}b.textContent='¡Copiado!'}});
+  }).catch(function(){var box=$('#mine');if(box)box.innerHTML='<p class="hint">No pude cargar tus exámenes.</p>'});
+}
+teacher?form():login();
+})();
+</script>
+</body>
+</html>

@@ -79,6 +79,8 @@ function draw(codes,msg,cls){
     '<td>'+(c.active?'<span class="pill on">En uso desde '+fecha(c.since)+'</span>':'<span class="pill off">Libre</span>')+'</td>'+
     '<td>'+(c.active?'<button class="ghost" data-r="'+esc(c.code)+'">Liberar</button>':'')+'</td></tr>'}).join('')+
   '</tbody></table></div>'+
+  '<div class="card" id="examcard"><div class="row" style="justify-content:space-between"><h2 style="margin:0">📝 Exámenes del English Lab</h2><span class="row"><a class="ghost" style="text-decoration:none;padding:8px 14px;border-radius:999px" href="/english-lab/exam/crear/">➕ Crear examen</a><button class="ghost" id="el">Ver resultados</button></span></div>'+
+  '<p class="note">Los exámenes que creas en el generador y lo que sacó cada estudiante en listening 👂, reading 📖, writing ✍️ y speaking 🗣️ (25 puntos cada una). Writing y speaking se califican de forma automática y orientativa: revisa sus textos y respuestas.</p><div id="eout"></div></div>'+
   '<div class="card" id="delfcard"><div class="row" style="justify-content:space-between"><h2 style="margin:0">🇫🇷 Simulador DELF Prim A1.1</h2><button class="ghost" id="dl">Ver resultados</button></div>'+
   '<p class="note">Los intentos que tus estudiantes hacen con su código en el French Lab (modo práctica 🎈 y modo examen 📝). Es un examen de práctica: el puntaje es orientativo.</p><div id="dout"></div></div>'+
   '<div class="card note"><b>¿Cómo funciona?</b><br>Cada código se amarra al primer equipo donde el estudiante lo escribe (computadora, tablet o celular, y en ese navegador). '+
@@ -95,6 +97,7 @@ function draw(codes,msg,cls){
   }});
   document.getElementById('rf').onclick=function(){load()};
   document.getElementById('dl').onclick=delf;
+  document.getElementById('el').onclick=exams;
   document.getElementById('out').onclick=function(){sessionStorage.removeItem(T_KEY);teacher='';login()};
 }
 async function delf(){
@@ -111,6 +114,21 @@ async function delf(){
       sk(x.co)+sk(x.ce)+sk(x.pe)+sk(x.po)+'<td><b>'+x.total+'</b>/100</td><td>'+(x.pass?'✅ ':'')+esc(x.level)+'</td>'+
       '<td>'+(x.mode==='exam'?(x.leaves?'<span class="pill off" title="'+esc((x.leaveTimes||[]).join(', '))+'">⚠️ '+x.leaves+'</span>':'0'):'—')+'</td><td>'+(x.review&&x.review.length?x.review.map(function(n){return 'U'+n}).join(', '):'—')+'</td></tr>'}).join('')+'</tbody></table></div>';
   }).join('')+'<p class="note" style="margin-top:12px">“Salidas” = veces que el estudiante salió de la página o de la pantalla completa durante el modo examen (pasa el ratón sobre el número para ver la hora, en UTC).</p>';
+}
+async function exams(){
+  var out=document.getElementById('eout'),names=get(N_KEY,{});out.innerHTML='<p class="note">Cargando…</p>';
+  var r=await HadashAccess.ask('exam_list',teacher,{full:true});
+  if(!r.ok||!r.data||!Array.isArray(r.data.exams)){out.innerHTML='<p class="msg err">El puente de Sunny todavía no tiene la versión nueva con los exámenes. Hay que actualizar el código del worker en Cloudflare.</p>';return}
+  if(!r.data.exams.length){out.innerHTML='<p class="note">Todavía no has creado exámenes.</p>';return}
+  var v=function(x){return '<td>'+(x===null||x===undefined?'—':x)+'</td>'};
+  out.innerHTML=r.data.exams.slice().reverse().map(function(e){
+    var link=location.origin+'/english-lab/exam/?id='+e.id,rs=(e.results||[]).slice().reverse();
+    return '<h3 style="margin:18px 0 4px">'+esc(e.title)+'</h3><p class="note" style="margin:0 0 6px">'+esc((e.date||'').slice(0,10).split('-').reverse().join('/'))+' · '+(e.mode==='practice'?'🎈 Práctica':'📝 Examen')+' · <a href="'+esc(link)+'" target="_blank" rel="noopener">'+esc(link)+'</a></p>'+
+    (rs.length?'<div style="overflow-x:auto"><table><thead><tr><th>Estudiante</th><th>Fecha</th><th>👂</th><th>📖</th><th>✍️</th><th>🗣️</th><th>Total</th><th>Salidas</th><th>Min</th><th>Repasar</th></tr></thead><tbody>'+
+    rs.map(function(x){return '<tr><td>'+esc(names[x.code]||'Sin nombre')+'<br><span class="code">'+esc(x.code)+'</span></td><td>'+esc((x.date||'').slice(0,10).split('-').reverse().join('/'))+'</td>'+v(x.l)+v(x.r)+v(x.w)+v(x.s)+'<td><b>'+x.total+'</b>/100'+(x.noMic?'<br><small>sin micrófono</small>':'')+'</td>'+
+      '<td>'+(x.mode==='exam'?(x.leaves?'<span class="pill off" title="'+esc((x.leaveTimes||[]).join(', '))+'">⚠️ '+x.leaves+'</span>':'0'):'—')+'</td><td>'+(x.mins||0)+'</td><td>'+(x.review&&x.review.length?x.review.map(function(n){return 'U'+n}).join(', '):'—')+'</td></tr>'+
+      (x.texts&&x.texts.length?'<tr><td colspan="10"><details><summary>Ver lo que escribió y dijo</summary>'+x.texts.map(function(t){return '<p style="margin:6px 0"><b>'+(t.k==='w'?'✍️ ':'🗣️ ')+esc(t.q)+'</b><br>'+esc(t.a)+'</p>'}).join('')+'</details></td></tr>':'')}).join('')+'</tbody></table></div>':'<p class="note">Todavía nadie ha hecho este examen.</p>');
+  }).join('');
 }
 teacher?load():login();
 })();

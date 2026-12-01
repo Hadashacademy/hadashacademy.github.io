@@ -1,0 +1,363 @@
+/* Hadash Academy · English Lab · Examen para estudiantes
+   La maestra crea el examen en /english-lab/exam/crear/ y envía el link (…/exam/?id=XXXX).
+   El estudiante entra con su código, hace las 4 habilidades (listening, reading, writing, speaking),
+   cada una sobre 25 puntos, con preguntas al azar y adaptativas (nivel 1–3) sacadas de las unidades escogidas.
+   El resultado se guarda en el puente de Sunny (acción exam_save) y la maestra lo ve en /maestra. */
+(function () {
+  'use strict';
+  var URL_ = 'https://hadash-sunny.dream-inenglish25.workers.dev/';
+  var app = document.getElementById('app');
+  var BOOKS = { 'junior-a1': 'Junior A1', 'junior-a2': 'Junior A2', 'junior-b1': 'Junior B1', 'teen-a1': 'Teen A1', 'teen-a2': 'Teen A2', 'teen-b1': 'Teen B1' };
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+  function $(s, r) { return (r || document).querySelector(s); }
+  function $$(s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); }
+  function store(k, v) { try { if (v === undefined) return JSON.parse(localStorage.getItem(k) || 'null'); localStorage.setItem(k, JSON.stringify(v)); } catch (e) { return null; } }
+  function rnd(n) { return Math.floor(Math.random() * n); }
+  function shuffle(a) { a = a.slice(); for (var i = a.length - 1; i > 0; i--) { var j = rnd(i + 1), t = a[i]; a[i] = a[j]; a[j] = t; } return a; }
+  function norm(s) { return String(s).toLowerCase().replace(/[’‘`]/g, "'").normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9' ]/g, ' ').replace(/\s+/g, ' ').trim(); }
+  function device() { var d = store('hadash-device'); if (!/^[a-z0-9-]{16,64}$/i.test(d || '')) { d = crypto.randomUUID ? crypto.randomUUID() : (Date.now().toString(16) + Math.random().toString(16).slice(2) + 'abcdef0123'); store('hadash-device', d); } return d; }
+  function api(body) {
+    return fetch(URL_, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(Object.assign({ device: device() }, body)) })
+      .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { j._status = r.status; return j; }); });
+  }
+  function b64dec(s) { try { return JSON.parse(decodeURIComponent(escape(atob(s.replace(/-/g, '+').replace(/_/g, '/'))))); } catch (e) { return null; } }
+
+  /* ---------- voz en inglés (voices.js escoge las voces naturales) ---------- */
+  var S = window.speechSynthesis;
+  function voicesEN() { return ((S && S.getVoices()) || []).filter(function (v) { return /^en[-_]us/i.test(v.lang); }); }
+  function speakOne(t, v) { return new Promise(function (res) { var u = new SpeechSynthesisUtterance(t); u.lang = 'en-US'; if (v) u.voice = v; u.rate = 0.92; u.onend = u.onerror = function () { res(); }; S.speak(u); }); }
+  function speak(t) { if (!S) return Promise.resolve(); S.cancel(); var vs = voicesEN(); return speakOne(String(t), vs[0]); }
+  function speakDialogue(lines) {
+    if (!S) return Promise.resolve(); S.cancel();
+    var vs = voicesEN(), who = {}, n = 0;
+    lines.forEach(function (l) { if (!(l[0] in who)) who[l[0]] = n++; });
+    var p = Promise.resolve();
+    lines.forEach(function (l) { p = p.then(function () { return speakOne(l[1], vs.length ? vs[who[l[0]] % vs.length] : null); }); });
+    return p;
+  }
+  var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+
+  /* ================================================================ INICIO */
+  var CFG = null, BANK = null, WHO = null;
+  function start() {
+    var q = new URLSearchParams(location.search), id = q.get('id'), c = q.get('c');
+    if (c) { CFG = b64dec(c); if (CFG) CFG.id = CFG.id || ('L' + hash(c)); }
+    if (!id && !CFG) return fatal('This exam link is not complete. Ask your teacher for the link again.');
+    login(id);
+  }
+  function hash(s) { var h = 0; for (var i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0; return Math.abs(h).toString(36).slice(0, 8); }
+  function fatal(msg) { app.innerHTML = head('English exam', '') + '<main class="wrap"><section class="card"><p class="warn">' + esc(msg) + '</p></section></main>'; }
+  function head(t, s) {
+    return '<header class="top"><div class="wrap"><div class="bar"><b>HADASH ACADEMY</b> · English exam</div><h1>' + esc(t) + '</h1>' + (s ? '<p>' + s + '</p>' : '') + '</div></header>';
+  }
+  function login(id, msg) {
+    var code = store('hadash-sunny-code') || '';
+    app.innerHTML = head(CFG ? CFG.title : 'English exam', CFG ? esc(BOOKS[CFG.book] || '') + ' · Units ' + CFG.from + '–' + CFG.to : 'Hadash Academy') +
+      '<main class="wrap"><section class="card"><h2>🎫 Your student code</h2>' + (msg ? '<p class="warn">' + esc(msg) + '</p>' : '') +
+      '<p class="hint">Type your Hadash Academy student code to start the exam.</p>' +
+      '<form class="row" id="lf"><input id="lc" value="' + esc(code) + '" placeholder="HADASH-…" autocomplete="off" aria-label="Student code"><button class="btn" type="submit">Start</button></form></section></main>';
+    $('#lf').onsubmit = function (e) {
+      e.preventDefault(); var v = $('#lc').value.trim().toUpperCase(); if (!v) return; $('#lf button').disabled = true;
+      api({ code: v, action: 'check' }).then(function (j) {
+        if (j._status === 401) return login(id, 'That code did not work. Check it or ask your teacher.');
+        if (j._status === 409) return login(id, 'This code is active on another device. Ask your teacher to release it.');
+        store('hadash-sunny-code', v); WHO = { code: v };
+        if (CFG) return loadBank();
+        api({ code: v, action: 'exam_get', id: id }).then(function (k) {
+          if (k._status === 200 && k.exam) { CFG = k.exam; CFG.id = id; loadBank(); }
+          else login(id, k._status === 404 ? 'This exam does not exist or was closed. Ask your teacher.' : 'Could not open the exam. Check your internet and try again.');
+        }).catch(function () { login(id, 'Could not open the exam. Check your internet and try again.'); });
+      }).catch(function () { login(id, 'Could not check your code. Check your internet and try again.'); });
+    };
+    sendPending();
+  }
+  function loadBank() {
+    if (!BOOKS[CFG.book]) return fatal('This exam link is not valid.');
+    var s = document.createElement('script'); s.src = 'bank/' + CFG.book + '.js?v=1';
+    s.onload = function () { BANK = window.EXBANK; ready(); };
+    s.onerror = function () { fatal('Could not load the exam. Check your internet and try again.'); };
+    document.head.appendChild(s);
+  }
+
+  /* ================================================================ PREGUNTAS */
+  var SK = [['l', '👂', 'Listening'], ['r', '📖', 'Reading'], ['w', '✍️', 'Writing'], ['s', '🗣️', 'Speaking']];
+  function units() { return BANK.units.filter(function (u) { return u.n >= CFG.from && u.n <= CFG.to; }); }
+  function allAnswers(key) { var a = []; units().forEach(function (u) { (u[key] || []).forEach(function (x) { a.push(x); }); }); return a; }
+  function opts3(right, pool) {
+    var others = shuffle(pool.filter(function (x) { return norm(x) !== norm(right); })).filter(function (x, i, arr) { return arr.map(norm).indexOf(norm(x)) === i; }).slice(0, 2);
+    return others.length < 2 ? null : shuffle([right].concat(others));
+  }
+  /* Cada generador devuelve un ítem nuevo para la habilidad y el nivel, o null si no hay material */
+  var GEN = {
+    l: {
+      1: function (u) { var g = pick(u.gaps); if (!g) return null; var o = opts3(g.ans, u.gaps.map(function (x) { return x.ans; }).concat(allAnswers('words'))); if (!o) return null;
+        return { t: 'mc', u: u.n, prompt: 'Listen. Which word is missing?', audio: g.full, text: g.who + ': ' + g.line, opts: o, ok: g.ans }; },
+      2: function (u) { var w = pick(u.wb); if (!w) return GEN.l[3](u); var q = pick(w.qs); if (!q) return null;
+        return { t: 'mc', u: u.n, prompt: 'Listen to the conversation. Then answer.', dialog: w.lines, text: q.q, opts: q.o.slice(), ok: q.o[q.c] }; },
+      3: function (u) { var t = pick(u.tf); if (!t || !u.paras.length) return null;
+        return { t: 'mc', u: u.n, prompt: 'Listen to the text (you will not see it). True or false?', audio: u.paras.join(' '), text: t[0], opts: ['True', 'False'], ok: t[1] ? 'True' : 'False', fixed: 1 }; }
+    },
+    r: {
+      1: function (u) { var t = pick(u.tf); if (!t) return null; return { t: 'mc', u: u.n, prompt: 'Read the text. True or false?', read: u.paras, rt: u.rt, text: t[0], opts: ['True', 'False'], ok: t[1] ? 'True' : 'False', fixed: 1 }; },
+      2: function (u) { var q = pick(u.qa); if (!q) return GEN.r[1](u); var o = opts3(q[1], u.qa.map(function (x) { return x[1]; }).concat(allAnswers('qa').map(function (x) { return x[1]; }))); if (!o) return null;
+        return { t: 'mc', u: u.n, prompt: 'Read the text. Choose the best answer.', read: u.paras, rt: u.rt, text: q[0], opts: o, ok: q[1] }; },
+      3: function (u) { var g = pick(u.gaps); if (!g) return GEN.r[2](u); var o = opts3(g.ans, u.gaps.map(function (x) { return x.ans; })); if (!o) return null;
+        return { t: 'mc', u: u.n, prompt: 'Read the conversation. Complete the sentence.', readDlg: u.dlg, text: g.who + ': ' + g.line, opts: o, ok: g.ans }; }
+    },
+    w: {
+      1: function (u) { var g = pick(u.gaps); if (!g) return null; return { t: 'type', u: u.n, prompt: 'Write the missing word(s). The first letter or the base word is a clue.', text: g.who + ': ' + g.line, hint: g.hint, ok: g.ans }; },
+      2: function (u) { var s = pick(u.sents); if (!s) return null; return { t: 'order', u: u.n, prompt: 'Put the words in order to write the sentence.', sentence: s }; },
+      3: function (u) { if (!u.wtask) return null; return { t: 'free', u: u.n, prompt: u.wtask, cells: u.wcells, words: u.words.length ? u.words : modelWords(u.wmodel), min: /junior-a1|teen-a1|junior-a2/.test(CFG.book) ? 20 : 35 }; }
+    },
+    s: {
+      1: function (u) { var l = pick(u.dlg.filter(function (x) { var n = x[1].split(' ').length; return n >= 3 && n <= 12; })); if (!l) return null; return { t: 'say', u: u.n, prompt: 'Listen and repeat.', audio: l[1], target: l[1] }; },
+      2: function (u) { var s = pick(u.sents.concat(u.sound)); if (!s) return null; return { t: 'say', u: u.n, prompt: 'Read the sentence out loud.', text: s, target: s }; },
+      3: function (u) { var t = pick(u.talk); if (!t) return null; return { t: 'talk', u: u.n, prompt: /\?$/.test(t) ? 'Answer the question. Say 2 or 3 sentences.' : 'Talk about this. Say 2 or 3 sentences.', text: t }; }
+    }
+  };
+  function modelWords(t) {
+    var stop = /^(about|after|again|always|because|before|could|every|favorite|great|there|their|these|thing|think|would|where|which|while|with|really|people|other|first)$/;
+    var seen = {}; return (String(t).toLowerCase().match(/[a-z]{5,}/g) || []).filter(function (w) { if (stop.test(w) || seen[w]) return false; seen[w] = 1; return true; }).slice(0, 12);
+  }
+  function pick(a) { return a && a.length ? a[rnd(a.length)] : null; }
+  function nextItem(sk) {
+    var lv = ST.level[sk], order = [lv, lv - 1, lv + 1, lv - 2, lv + 2].filter(function (x) { return x >= 1 && x <= 3; }), us = units();
+    for (var tries = 0; tries < 40; tries++) {
+      var L = order[Math.min(order.length - 1, Math.floor(tries / 12))], u = pick(us), it = GEN[sk][L](u);
+      if (!it) continue;
+      var key = sk + '|' + (it.text || it.sentence || it.audio || it.prompt);
+      if (ST.seen[key] && tries < 35) continue;
+      ST.seen[key] = 1; it.lv = L; it.sk = sk; return it;
+    }
+    return null;
+  }
+
+  /* ================================================================ EL EXAMEN */
+  var ST = null;
+  function ready() {
+    var exam = CFG.mode !== 'practice';
+    app.innerHTML = head(CFG.title, esc(BOOKS[CFG.book]) + ' · Units ' + CFG.from + '–' + CFG.to + ' · ' + esc(WHO.code)) +
+      '<main class="wrap"><section class="card"><h2>📝 Before you start</h2><ul class="rules">' +
+      '<li>4 parts: 👂 Listening · 📖 Reading · ✍️ Writing · 🗣️ Speaking. Each part is 25 points.</li>' +
+      '<li>' + CFG.per + ' questions in each part. The questions are different for each student.</li>' +
+      (exam ? '<li>⏱ ' + CFG.min + ' minutes in total (' + Math.round(CFG.min / 4 * 10) / 10 + ' minutes for each part).</li><li>🖥️ The exam opens in full screen. Copy and paste are off.</li><li>⚠️ If you leave the page, it is recorded for your teacher.</li>' : '<li>🎈 Practice mode: no timer.</li>') +
+      '<li>🎧 Use headphones if you can. For Speaking, allow the microphone.</li></ul>' +
+      (!SR ? '<p class="warn">This browser cannot use the microphone. Use Chrome or Edge for the Speaking part.</p>' : '') +
+      '<button class="btn big" id="go">Start the exam ▶</button></section></main>';
+    $('#go').onclick = function () {
+      var L0 = 2;
+      ST = { si: 0, qi: 0, level: { l: L0, r: L0, w: L0, s: L0 }, seen: {}, log: [], texts: [], leaves: [], t0: Date.now(), timer: null, left: 0, exam: exam, noMic: !SR };
+      if (exam) { secureOn(); try { var de = document.documentElement; (de.requestFullscreen || de.webkitRequestFullscreen || function () {}).call(de); } catch (e) {} }
+      intro();
+    };
+  }
+  function runHead() {
+    var s = SK[ST.si];
+    return '<header class="top slim"><div class="wrap"><div class="bar"><b>' + esc(CFG.title) + '</b> · ' + esc(WHO.code) + '</div>' +
+      '<div class="steps">' + SK.map(function (x, i) { return '<span class="' + (i < ST.si ? 'done' : i === ST.si ? 'on' : '') + '">' + x[1] + ' ' + x[2] + '</span>'; }).join('') + '</div>' +
+      '<div class="prog"><span>' + s[2] + ' · ' + Math.min(ST.qi + 1, CFG.per) + ' / ' + CFG.per + '</span><span id="tm" class="tm"></span></div></div></header>';
+  }
+  function intro() {
+    stopTimer(); var s = SK[ST.si];
+    app.innerHTML = runHead() + '<main class="wrap"><section class="card sect"><div class="bigi">' + s[1] + '</div><h2>' + s[2] + '</h2><p class="hint">' + CFG.per + ' questions' + (ST.exam ? ' · ⏱ ' + Math.round(CFG.min / 4 * 10) / 10 + ' minutes' : '') + '</p>' +
+      (s[0] === 's' && !SR ? '<p class="warn">This browser cannot use the microphone, so this part will not be scored. Your teacher will see it.</p>' : '') +
+      '<button class="btn" id="go">Start ▶</button></section></main>';
+    $('#go').onclick = function () { ST.qi = 0; if (ST.exam) startTimer(Math.round(CFG.min * 60 / 4)); ask(); };
+  }
+  function ask() {
+    var s = SK[ST.si];
+    if (ST.qi >= CFG.per || (s[0] === 's' && !SR)) { ST.si++; if (ST.si >= SK.length) return finish(); return intro(); }
+    var it = nextItem(s[0]);
+    if (!it) { ST.qi = CFG.per; return ask(); }
+    ST.cur = it; ST.answered = false;
+    app.innerHTML = runHead() + '<main class="wrap"><section class="card q"><p class="qp">' + esc(it.prompt) + '</p><div id="qb"></div><div class="qfeed" id="qf"></div><div class="qnext"><button class="btn" id="qn2" hidden>Next ▶</button></div></section></main>';
+    if (ST.exam) tick();
+    R[it.t](it, $('#qb'));
+  }
+  function done(frac, extra) {
+    if (ST.answered) return; ST.answered = true;
+    var it = ST.cur; frac = Math.max(0, Math.min(1, frac));
+    ST.log.push({ sk: it.sk, lv: it.lv, u: it.u, f: frac });
+    ST.level[it.sk] = Math.max(1, Math.min(3, ST.level[it.sk] + (frac >= 0.75 ? 1 : frac < 0.5 ? -1 : 0)));
+    ST.qi++;
+    if (!ST.exam) { $('#qf').innerHTML = (frac >= 0.75 ? '✅ <b>Great!</b>' : frac >= 0.5 ? '🙂 <b>Almost!</b>' : '💪 <b>Not yet.</b>') + (extra ? ' ' + extra : ''); $('#qn2').hidden = false; $('#qn2').onclick = ask; }
+    else setTimeout(ask, 300);
+  }
+  function playBtn(label) { return '<button class="btn play" type="button" id="pl">🔊 ' + label + '</button>' + (ST.exam ? ' <small class="muted" id="plc">You can listen 2 times.</small>' : ''); }
+  function bindPlay(fn) {
+    var n = 0, b = $('#pl'); if (!b) return;
+    b.onclick = function () { if (ST.exam && n >= 2) return; n++; fn(); if (ST.exam && n >= 2) { b.disabled = true; $('#plc').textContent = 'No more listening.'; } };
+    setTimeout(function () { b.click(); }, 350);
+  }
+  var R = {
+    mc: function (it, box) {
+      var o = it.opts.slice();
+      box.innerHTML = (it.audio || it.dialog ? '<p>' + playBtn(it.dialog ? 'Listen to the conversation' : 'Listen') + '</p>' : '') +
+        (it.read ? '<div class="qread">' + (it.rt ? '<b>' + esc(it.rt) + '</b><br>' : '') + it.read.map(esc).join('<br>') + '</div>' : '') +
+        (it.readDlg ? '<div class="qread">' + it.readDlg.map(function (l) { return '<b>' + esc(l[0]) + ':</b> ' + esc(l[1]); }).join('<br>') + '</div>' : '') +
+        '<p class="qtext">' + esc(it.text) + '</p><div class="qopts' + (o.length === 2 ? ' two' : '') + '">' +
+        o.map(function (x, k) { return '<button type="button" class="qo" data-k="' + k + '"><span class="L">' + 'ABC'[k] + '</span>' + esc(x) + '</button>'; }).join('') + '</div>';
+      if (it.audio) bindPlay(function () { speak(it.audio); });
+      if (it.dialog) bindPlay(function () { speakDialogue(it.dialog); });
+      $$('.qo', box).forEach(function (b) {
+        b.onclick = function () {
+          if (ST.answered) return; var ok = o[+b.getAttribute('data-k')] === it.ok;
+          if (!ST.exam) { b.classList.add(ok ? 'ok' : 'bad'); if (!ok) $$('.qo', box).forEach(function (x) { if (o[+x.getAttribute('data-k')] === it.ok) x.classList.add('ok'); }); }
+          else b.classList.add('sel');
+          if (S) S.cancel(); done(ok ? 1 : 0);
+        };
+      });
+    },
+    type: function (it, box) {
+      box.innerHTML = '<p class="qtext">' + esc(it.text).replace('___', '<span class="blank">___</span>') + '</p><p class="hint">Clue: <b>' + esc(it.hint) + '</b></p>' +
+        '<form class="row" id="tf"><input id="ti" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Your answer"><button class="btn" type="submit">✔ Check</button></form>';
+      $('#ti').focus();
+      $('#tf').onsubmit = function (e) {
+        e.preventDefault(); if (ST.answered) return;
+        var a = norm($('#ti').value), w = norm(it.ok), ok = a === w || expand(a) === expand(w);
+        $('#ti').disabled = true; $('#ti').classList.add(ST.exam ? 'sel' : ok ? 'ok' : 'bad');
+        done(ok ? 1 : 0, ok ? '' : 'Answer: <b>' + esc(it.ok) + '</b>');
+      };
+    },
+    order: function (it, box) {
+      var toks = it.sentence.split(' '), bank, line = [];
+      do { bank = shuffle(toks.map(function (_, i) { return i; })); } while (toks.length > 1 && bank.every(function (v, i) { return v === i; }));
+      (function draw() {
+        box.innerHTML = '<div class="oline">' + (line.map(function (i, j) { return '<button type="button" class="tile in" data-j="' + j + '">' + esc(toks[i]) + '</button>'; }).join('') || '<span class="ohint">…</span>') + '</div>' +
+          '<div class="obank">' + bank.map(function (i) { return '<button type="button" class="tile" data-i="' + i + '" ' + (line.indexOf(i) >= 0 ? 'disabled' : '') + '>' + esc(toks[i]) + '</button>'; }).join('') + '</div>' +
+          '<button class="btn" type="button" id="ov">✔ Check</button>';
+        $$('.obank .tile', box).forEach(function (b) { b.onclick = function () { if (!ST.answered) { line.push(+b.getAttribute('data-i')); draw(); } }; });
+        $$('.oline .tile', box).forEach(function (b) { b.onclick = function () { if (!ST.answered) { line.splice(+b.getAttribute('data-j'), 1); draw(); } }; });
+        $('#ov').onclick = function () {
+          if (ST.answered) return; var got = line.map(function (i) { return toks[i]; }), right = 0;
+          got.forEach(function (w, k) { if (w === toks[k]) right++; });
+          done(got.join(' ') === it.sentence ? 1 : right / toks.length >= 0.6 ? 0.5 : 0, '<br>“' + esc(it.sentence) + '”');
+        };
+      })();
+    },
+    free: function (it, box) {
+      box.innerHTML = (it.cells.length ? '<ul class="cells">' + it.cells.map(function (c) { return '<li>' + esc(c) + '</li>'; }).join('') + '</ul>' : '') +
+        '<p class="hint">Write at least <b>' + it.min + ' words</b>. Your teacher will read it.</p><textarea id="ft" rows="7" autocapitalize="sentences" aria-label="Your text"></textarea><div class="row"><span id="wc" class="muted">0 words</span><button class="btn" type="button" id="fv">✔ Send</button></div>';
+      var ta = $('#ft');
+      ta.oninput = function () { $('#wc').textContent = count(ta.value) + ' words'; };
+      $('#fv').onclick = function () {
+        if (ST.answered) return; var t = ta.value.trim(), n = count(t);
+        if (n < 3 && !confirm('Your text is very short. Send it anyway?')) return;
+        var used = (it.words || []).filter(function (w) { return w && new RegExp('\\b' + norm(w).replace(/[^a-z' ]/g, '') + '\\b').test(norm(t)); }).length;
+        var f = (n >= it.min ? 0.6 : n >= it.min / 2 ? 0.3 : 0) + (used >= 2 || (!it.words.length && n >= it.min) ? 0.4 : used === 1 ? 0.2 : 0);
+        ST.texts.push({ k: 'w', q: it.prompt, a: t.slice(0, 700) }); ta.disabled = true;
+        done(f, 'Your teacher will read your text.');
+      };
+    },
+    say: function (it, box) { speech(it, box, false); },
+    talk: function (it, box) { speech(it, box, true); }
+  };
+  function count(t) { return (String(t).trim().match(/[A-Za-zÀ-ÿ’']+/g) || []).length; }
+  function expand(s) { return s.replace(/\bi'm\b/g, 'i am').replace(/'re\b/g, ' are').replace(/'s\b/g, ' is').replace(/n't\b/g, ' not').replace(/'ll\b/g, ' will').replace(/'d\b/g, ' would').replace(/'ve\b/g, ' have'); }
+  function speech(it, box, open) {
+    box.innerHTML = (it.audio ? '<p>' + playBtn('Listen') + '</p>' : '') + (it.text ? '<p class="qtext">' + esc(it.text) + '</p>' : '') +
+      '<div class="micbox"><button class="btn mic2" type="button" id="mk">🎤 Speak</button><div class="heard" id="hd"></div><button class="btn ghost" type="button" id="skip" hidden>Next ▶</button></div>';
+    if (it.audio) bindPlay(function () { speak(it.audio); });
+    var tries = 0;
+    $('#mk').onclick = listen;
+    function listen() {
+      if (ST.answered) return; if (S) S.cancel();
+      var r = new SR(), b = $('#mk'); r.lang = 'en-US'; r.interimResults = false; r.maxAlternatives = 3; r.continuous = !!open;
+      var said = [], stopT = null;
+      b.textContent = '⏺ Listening… (tap to stop)'; $('#hd').textContent = '';
+      b.onclick = function () { try { r.stop(); } catch (e) {} };
+      r.onresult = function (e) {
+        for (var i = e.resultIndex; i < e.results.length; i++) if (e.results[i].isFinal) said.push(e.results[i][0].transcript);
+        clearTimeout(stopT); stopT = setTimeout(function () { try { r.stop(); } catch (x) {} }, open ? 3500 : 1500);
+      };
+      r.onerror = function () { $('#hd').textContent = 'Allow the microphone and try again.'; };
+      r.onend = function () {
+        clearTimeout(stopT); b.textContent = '🎤 Speak'; b.onclick = listen;
+        var t = said.join(' ').trim(); tries++;
+        if (!t) { $('#hd').textContent = 'I did not hear you. Try again.'; if (tries >= 2) { $('#skip').hidden = false; $('#skip').onclick = function () { ST.texts.push({ k: 's', q: it.text || it.target, a: '(nothing heard)' }); done(0); }; } return; }
+        $('#hd').textContent = '“' + t + '”';
+        var f;
+        if (open) { var n = count(t); f = n >= 12 ? 1 : n >= 6 ? 0.75 : n >= 3 ? 0.5 : 0.25; ST.texts.push({ k: 's', q: it.text, a: t.slice(0, 500) }); }
+        else { var want = norm(it.target).split(' ').filter(Boolean), got = norm(t).split(' '), hit = want.filter(function (w) { return got.indexOf(w) >= 0 || got.indexOf(w.replace(/'s$/, '')) >= 0; }).length, r2 = want.length ? hit / want.length : 0; f = r2 >= 0.85 ? 1 : r2 >= 0.6 ? 0.75 : r2 >= 0.35 ? 0.5 : 0.25; }
+        done(f, open ? '' : '“' + esc(it.target) + '”');
+      };
+      try { r.start(); } catch (e) {}
+    }
+  }
+
+  /* ---------- tiempo ---------- */
+  function startTimer(sec) { stopTimer(); ST.left = sec; ST.timer = setInterval(function () { ST.left--; tick(); if (ST.left <= 0) { stopTimer(); timeUp(); } }, 1000); }
+  function stopTimer() { if (ST && ST.timer) { clearInterval(ST.timer); ST.timer = null; } }
+  function tick() { var t = $('#tm'); if (t && ST.timer) { var m = Math.floor(ST.left / 60), s = ST.left % 60; t.textContent = '⏱ ' + m + ':' + (s < 10 ? '0' : '') + s; t.classList.toggle('low', ST.left <= 30); } }
+  function timeUp() {
+    var s = SK[ST.si][0]; if (S) S.cancel();
+    while (ST.qi < CFG.per) { ST.log.push({ sk: s, lv: ST.level[s], u: 0, f: 0, time: 1 }); ST.qi++; }
+    ST.si++; if (ST.si >= SK.length) finish(); else intro();
+  }
+
+  /* ---------- seguridad del modo examen ---------- */
+  var sec = null, paused = null;
+  function secureOn() {
+    document.body.classList.add('exam');
+    var wm = document.createElement('div'); wm.className = 'wm'; wm.setAttribute('aria-hidden', 'true');
+    wm.innerHTML = new Array(40).join('<span>' + esc(WHO.code) + ' · Hadash Academy</span>'); document.body.appendChild(wm);
+    function block(e) { if (e.target && /TEXTAREA|INPUT/.test(e.target.tagName) && e.type === 'contextmenu') return; e.preventDefault(); tip('Copy and paste are off during the exam.'); }
+    function keys(e) { if ((e.ctrlKey || e.metaKey) && /^[cvxpsa]$/i.test(e.key)) { e.preventDefault(); tip('That key is off during the exam.'); } }
+    function away() { if (!ST || ST.finished) return; ST.leaves.push(new Date().toISOString().slice(11, 19)); if (ST.timer) { paused = ST.left; stopTimer(); } showAway(); }
+    function vis() { if (document.hidden) away(); }
+    function fs() { if (!(document.fullscreenElement || document.webkitFullscreenElement) && ST && !ST.finished) away(); }
+    sec = { block: block, keys: keys, vis: vis, fs: fs, blur: away };
+    ['copy', 'cut', 'paste', 'contextmenu', 'drop'].forEach(function (ev) { document.addEventListener(ev, block); });
+    document.addEventListener('keydown', keys); document.addEventListener('visibilitychange', vis);
+    document.addEventListener('fullscreenchange', fs); document.addEventListener('webkitfullscreenchange', fs); window.addEventListener('blur', away);
+  }
+  function secureOff() {
+    document.body.classList.remove('exam'); var wm = $('.wm'); if (wm) wm.remove(); if (!sec) return;
+    ['copy', 'cut', 'paste', 'contextmenu', 'drop'].forEach(function (ev) { document.removeEventListener(ev, sec.block); });
+    document.removeEventListener('keydown', sec.keys); document.removeEventListener('visibilitychange', sec.vis);
+    document.removeEventListener('fullscreenchange', sec.fs); document.removeEventListener('webkitfullscreenchange', sec.fs); window.removeEventListener('blur', sec.blur);
+    sec = null; try { if (document.fullscreenElement) document.exitFullscreen(); } catch (e) {}
+  }
+  function showAway() {
+    if ($('.away')) return;
+    var d = document.createElement('div'); d.className = 'away';
+    d.innerHTML = '<div><b>⚠️ You left the exam.</b><p>This was recorded for your teacher (' + ST.leaves.length + ').</p><button class="btn" type="button">Back to the exam</button></div>';
+    document.body.appendChild(d);
+    $('button', d).onclick = function () { d.remove(); try { var de = document.documentElement; (de.requestFullscreen || de.webkitRequestFullscreen || function () {}).call(de); } catch (e) {} if (paused !== null) { startTimer(paused); paused = null; } };
+  }
+  function tip(t) { var w = $('.tip') || document.createElement('div'); w.className = 'tip'; w.textContent = t; document.body.appendChild(w); clearTimeout(w._t); w._t = setTimeout(function () { w.remove(); }, 1800); }
+
+  /* ---------- resultado ---------- */
+  function finish() {
+    stopTimer(); ST.finished = true; secureOff(); if (S) S.cancel();
+    var sc = {}, review = {}, evaluated = 0, sum = 0;
+    SK.forEach(function (s) {
+      var items = ST.log.filter(function (l) { return l.sk === s[0]; });
+      if (s[0] === 's' && ST.noMic) { sc.s = null; return; }
+      var got = 0; items.forEach(function (l) { got += l.f * l.lv; if (l.f < 0.75 && l.u) review[l.u] = (review[l.u] || 0) + 1; });
+      sc[s[0]] = Math.round(25 * got / (CFG.per * 3) * 2) / 2; evaluated++; sum += sc[s[0]];
+    });
+    var total = evaluated ? Math.round(sum * 100 / (25 * evaluated)) : 0;
+    var rev = Object.keys(review).sort(function (a, b) { return review[b] - review[a]; }).map(Number).slice(0, 6);
+    var res = { id: Date.now().toString(36) + rnd(1e4).toString(36), exam: CFG.id, title: CFG.title, book: CFG.book, code: WHO.code, date: new Date().toISOString(), l: sc.l, r: sc.r, w: sc.w, s: sc.s, total: total, review: rev, leaves: ST.leaves.length, leaveTimes: ST.leaves.slice(0, 20), mins: Math.round((Date.now() - ST.t0) / 60000), mode: ST.exam ? 'exam' : 'practice', noMic: ST.noMic, texts: ST.texts.slice(0, 6) };
+    var pend = store('el-exam-pending') || []; pend.push(res); store('el-exam-pending', pend.slice(-30));
+    app.innerHTML = head('Your result', esc(CFG.title)) +
+      '<main class="wrap"><section class="card res"><div class="big ' + (total >= 70 ? 'pass' : total >= 50 ? 'almost' : 'more') + '">' + total + '<small>/ 100</small></div>' +
+      '<h2 style="text-align:center">' + (total >= 85 ? '🌟 Excellent!' : total >= 70 ? '👏 Very good!' : total >= 50 ? '🙂 Good work!' : '💪 Keep practicing!') + '</h2>' +
+      '<div class="bars">' + SK.map(function (s) { var v = sc[s[0]]; return '<div class="barrow"><span>' + s[1] + ' ' + s[2] + '</span><span class="barbg"><span class="barfg' + (v !== null && v < 12.5 ? ' low' : '') + '" style="width:' + ((v || 0) * 4) + '%"></span></span><b>' + (v === null ? '—' : v + ' / 25') + '</b></div>'; }).join('') + '</div>' +
+      (rev.length ? '<p class="hint">📚 Review: ' + rev.map(function (n) { var u = BANK.units.filter(function (x) { return x.n === n; })[0]; return 'Unit ' + n + (u ? ' · ' + esc(u.t) : ''); }).join(' · ') + '</p>' : '') +
+      '<p class="hint">Your writing and speaking answers will be checked by your teacher, so your final grade can change.</p>' +
+      '<p class="hint" id="sent">Sending to your teacher…</p></section></main>';
+    sendPending(function (ok) { var s = $('#sent'); if (s) s.innerHTML = ok ? '✅ Your result was sent to your teacher. You can close this page.' : '💾 Saved on this device. Open this link again with internet and it will be sent.'; });
+  }
+  function sendPending(cb) {
+    var pend = store('el-exam-pending') || [], code = store('hadash-sunny-code'), ok = 0, left = [];
+    if (!pend.length) { if (cb) cb(0); return; }
+    Promise.all(pend.map(function (r) {
+      if (r.code !== code) { left.push(r); return null; }
+      return api({ code: r.code, action: 'exam_save', result: r }).then(function (j) { if (j._status === 200 && j.ok) ok++; else left.push(r); }).catch(function () { left.push(r); });
+    })).then(function () { store('el-exam-pending', left); if (cb) cb(ok); });
+  }
+
+  start();
+})();
