@@ -205,3 +205,21 @@ section.card{scroll-margin-top:110px}
 .prule .pen{font-weight:700;font-size:16px}.pexs{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.pexs .chip{color:var(--navy);border-color:var(--line);background:#FFF8EC}
 .ucard{--c:var(--coral)}
 .simcta{display:flex;gap:16px;align-items:flex-start;background:linear-gradient(135deg,#FFF9EA,#fff);border-color:var(--gold)}.simi{font-size:64px;line-height:1}.simcta p{margin:6px 0}.simcta .btn{display:inline-block;margin-top:8px;text-decoration:none}
+
+/* mini test: escribir y hablar */
+.dq{position:relative;background:#fff;border:2px solid var(--line);border-radius:16px;padding:12px 12px 10px 46px;margin:10px 0}
+.dq.ok{border-color:var(--ok);background:#F2FBF5}.dq.mid{border-color:#E8B23A;background:#FFF9EA}.dq.bad{border-color:var(--bad);background:#FFF5F5}
+.dn{position:absolute;left:10px;top:12px;width:26px;height:26px;border-radius:50%;background:var(--navy);color:#fff;font-weight:800;display:flex;align-items:center;justify-content:center;font-size:14px}
+.drow{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.dq .pic{width:56px;height:56px}.dq .pic .e{font-size:40px}
+.dq .spline{display:inline-flex;gap:5px}.dq .sl{width:34px;height:42px;border-bottom:3px solid var(--navy);font-size:24px;font-weight:800;display:flex;align-items:flex-end;justify-content:center;font-family:Fredoka,sans-serif}
+.dq .obank{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 0;align-items:center}.dq .tile{font-size:18px;padding:6px 12px}
+.dq .oline{min-height:46px;margin:6px 0}
+.dfiche{display:flex;flex-direction:column;gap:8px}.dfiche label{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:19px;font-weight:800}
+.dfiche input{font:inherit;font-size:18px;padding:5px 9px;border:2px solid var(--line);border-radius:10px;max-width:180px}
+.dfiche input.ok{border-color:var(--ok);background:#E8F8EE}.dfiche input.bad{border-color:var(--bad);background:#FDECEC}.dfiche .btn{align-self:flex-start}
+.dheard{color:var(--muted);font-weight:700}
+.dmama{display:inline-flex;gap:6px;align-items:center;margin-left:auto}.dmama small{color:var(--muted)}
+.dmama button{width:38px;height:38px;border-radius:50%;border:2px solid var(--line);background:#fff;font-weight:800;font-size:17px;cursor:pointer}
+.dfb{font-weight:700;margin-top:6px;min-height:0}
+.dtotal{margin-top:14px;font-size:18px;text-align:center}

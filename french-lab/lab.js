@@ -761,7 +761,9 @@
       '<div class="lst" style="grid-template-columns:repeat(5,1fr)">' + DELF_PICS.map(function (p, i) { return '<button type="button" data-i="' + i + '">' + pic(p) + '<span class="tag"></span></button>'; }).join('') + '</div>' +
       '<h3 style="margin-top:16px">📖 Part 2 · Reading</h3><div class="idcard"><span style="font-size:54px">👧🏾</span><span>' + spkBtn(text) + ' ' + frT(text) + '</span></div><ul class="vf" id="dvf">' +
       DELF_Q.map(function (q, i) { return '<li><span>' + frT(q[0]) + '</span>' + spkBtn(q[0]) + '<button type="button" data-i="' + i + '" data-v="1">vrai</button><button type="button" data-i="' + i + '" data-v="0">faux</button></li>'; }).join('') + '</ul>' +
-      '<h3 style="margin-top:16px">✏️🗣️ Parts 3 and 4 · Writing and speaking</h3><p class="hint">These are in the book (pages “Mon petit DELF”). Mama asks the questions and gives the points.</p></section>';
+      '<h3 style="margin-top:18px">✏️ Part 3 · Writing</h3><p class="hint">Tap the letters and the words. Then complete Inès’s card about you.</p><div class="dw" id="dw"></div>' +
+      '<h3 style="margin-top:18px">🗣️ Part 4 · Speaking</h3><p class="hint">Listen 🔊, then tap 🎤 and answer in French. ' + (SR ? '' : 'This browser cannot use the microphone: ') + 'Mama can also give the points: ✔ · ~ · ✗.</p><div class="ds" id="ds"></div>' +
+      '<div class="dtotal" id="dtotal"></div></section>';
   }
   function bindDelf() {
     var k = 0, tags = $$('#delf .lst button');
@@ -778,6 +780,93 @@
     });
   }
 
-  if (N) unitPage(); else home();
+  /* Mini test rápido: partes 3 (escribir) y 4 (hablar), interactivas */
+  var DW = [
+    { t: 'spell', show: { emo: '🐱' }, word: 'chat', say: 'le chat' },
+    { t: 'spell', show: { emo: '🥛' }, word: 'lait', say: 'le lait' },
+    { t: 'order', sentence: 'J’ai un frère et un chat.' },
+    { t: 'fiche', fields: [['Je m’appelle ', ' .', 'your name', function (v) { return /[a-z]{2,}/i.test(v); }], ['J’ai ', ' ans.', 'your age', function (v) { v = norm(v); return /^\d{1,2}$/.test(v) || /^(un|deux|trois|quatre|cinq|six|sept|huit|neuf|dix|onze|douze)$/.test(v); }]] }
+  ];
+  var DS = [
+    { q: 'Bonjour, Madame !', prompt: 'Listen and repeat.', target: 'Bonjour Madame' },
+    { q: 'Tu t’appelles comment ?', prompt: 'Answer: “Je m’appelle…”', keys: ['appelle', 'suis'] },
+    { q: 'Tu aimes les fraises ?', prompt: 'Answer: “Oui, j’aime…” or “Non, je n’aime pas…”', keys: ['aime', 'oui', 'non'] },
+    { q: 'Qu’est-ce que c’est ?', show: '🐶', prompt: 'Look and answer: “C’est un…”', keys: ['chien'] }
+  ];
+  var DPTS = { w: {}, s: {} };
+  function dTotal() {
+    var w = 0, s = 0, k; for (k in DPTS.w) w += DPTS.w[k]; for (k in DPTS.s) s += DPTS.s[k];
+    var nw = Object.keys(DPTS.w).length, ns = Object.keys(DPTS.s).length;
+    $('#dtotal').innerHTML = (nw || ns) ? '✏️ Writing: <b>' + w + ' / ' + DW.length + '</b> · 🗣️ Speaking: <b>' + s + ' / ' + DS.length + '</b>' +
+      (nw === DW.length && ns === DS.length ? '<br>' + (w + s >= 6 ? '🌟 Très bien ! Try the full simulator for a real practice test.' : '💪 Keep practicing, then try again!') : '') : '';
+  }
+  function dMark(kind, i, pts, box) {
+    if (DPTS[kind][i] !== undefined) return;
+    DPTS[kind][i] = pts; box.classList.add(pts >= 1 ? 'ok' : pts > 0 ? 'mid' : 'bad');
+    var f = $('.dfb', box); if (f) f.innerHTML = pts >= 1 ? '✅ Bravo !' : pts > 0 ? '🙂 Pas mal !' : '💪 Pas encore.';
+    speak(pts >= 1 ? 'Bravo !' : pts > 0 ? 'Pas mal !' : 'Pas encore.'); dTotal();
+  }
+  function buildDW() {
+    var host = $('#dw'); if (!host) return;
+    host.innerHTML = DW.map(function (it, i) { return '<div class="dq" data-i="' + i + '"><span class="dn">' + (i + 1) + '</span><div class="dbody"></div><div class="dfb"></div></div>'; }).join('');
+    DW.forEach(function (it, i) {
+      var box = $('.dq[data-i="' + i + '"]', host), body = $('.dbody', box);
+      if (it.t === 'spell') {
+        var letters = it.word.split(''), tiles = shuffle(letters.concat(shuffle('abdeimnoprsu'.split('').filter(function (c) { return letters.indexOf(c) < 0; })).slice(0, 2))), line = [];
+        (function draw() {
+          body.innerHTML = '<div class="drow">' + pic(it.show) + spkBtn(it.say) + '<span class="spline">' + letters.map(function (_, k) { return '<span class="sl">' + (line[k] !== undefined ? esc(tiles[line[k]]) : '') + '</span>'; }).join('') + '</span></div>' +
+            '<div class="obank">' + tiles.map(function (c, k) { return '<button type="button" class="tile" data-k="' + k + '" ' + (line.indexOf(k) >= 0 ? 'disabled' : '') + '>' + esc(c) + '</button>'; }).join('') +
+            '<button type="button" class="btn ghost dbk">⌫</button><button type="button" class="btn dok">✔</button></div>';
+          $$('.tile', body).forEach(function (b) { b.onclick = function () { if (DPTS.w[i] !== undefined || line.length >= letters.length) return; line.push(+b.getAttribute('data-k')); draw(); }; });
+          $('.dbk', body).onclick = function () { if (DPTS.w[i] === undefined) { line.pop(); draw(); } };
+          $('.dok', body).onclick = function () { var w = line.map(function (k) { return tiles[k]; }).join(''); dMark('w', i, w === it.word ? 1 : 0, box); if (w !== it.word) $('.dfb', box).innerHTML += ' The word is <b>' + it.word + '</b>.'; };
+        })();
+      } else if (it.t === 'order') {
+        var toks = it.sentence.split(' '), bank = shuffle(toks.map(function (_, k) { return k; })), oline = [];
+        (function draw() {
+          body.innerHTML = '<div class="drow">' + spkBtn(it.sentence) + '<span class="hint" style="margin:0">Put the words in order.</span></div><div class="oline">' + (oline.map(function (k, j) { return '<button type="button" class="tile in" data-j="' + j + '">' + frT(toks[k]) + '</button>'; }).join('') || '<span class="ohint">…</span>') + '</div>' +
+            '<div class="obank">' + bank.map(function (k) { return '<button type="button" class="tile" data-k="' + k + '" ' + (oline.indexOf(k) >= 0 ? 'disabled' : '') + '>' + frT(toks[k]) + '</button>'; }).join('') + '<button type="button" class="btn dok">✔</button></div>';
+          $$('.obank .tile', body).forEach(function (b) { b.onclick = function () { if (DPTS.w[i] === undefined) { oline.push(+b.getAttribute('data-k')); draw(); } }; });
+          $$('.oline .tile', body).forEach(function (b) { b.onclick = function () { if (DPTS.w[i] === undefined) { oline.splice(+b.getAttribute('data-j'), 1); draw(); } }; });
+          $('.dok', body).onclick = function () { var ok = oline.map(function (k) { return toks[k]; }).join(' ') === it.sentence; dMark('w', i, ok ? 1 : 0, box); if (!ok) $('.dfb', box).innerHTML += ' « ' + frT(it.sentence) + ' »'; };
+        })();
+      } else {
+        body.innerHTML = '<div class="dfiche">' + it.fields.map(function (f, k) { return '<label><span>' + frT(f[0]) + '</span><input data-k="' + k + '" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="' + esc(f[2]) + '"><span>' + frT(f[1]) + '</span></label>'; }).join('') + '<button type="button" class="btn dok">✔</button></div>';
+        $('.dok', body).onclick = function () {
+          var ok = 0; $$('input', body).forEach(function (inp) { var g = it.fields[+inp.getAttribute('data-k')][3](inp.value.trim()); inp.classList.add(g ? 'ok' : 'bad'); inp.disabled = true; if (g) ok++; });
+          dMark('w', i, ok / it.fields.length, box);
+        };
+      }
+    });
+  }
+  function buildDS() {
+    var host = $('#ds'); if (!host) return;
+    host.innerHTML = DS.map(function (it, i) {
+      return '<div class="dq" data-i="' + i + '"><span class="dn">' + (i + 1) + '</span><div class="dbody"><div class="drow">' + (it.show ? '<span class="pic"><span class="e">' + it.show + '</span></span>' : '') + spkBtn(it.q) + '<b>' + frT(it.q) + '</b></div>' +
+        '<p class="hint" style="margin:4px 0">' + esc(it.prompt) + '</p><div class="drow">' + (SR ? '<button type="button" class="btn dmic">🎤 Parler</button>' : '') + '<span class="dheard"></span>' +
+        '<span class="dmama"><small>Mama:</small><button type="button" data-m="1">✔</button><button type="button" data-m="0.5">~</button><button type="button" data-m="0">✗</button></span></div></div><div class="dfb"></div></div>';
+    }).join('');
+    DS.forEach(function (it, i) {
+      var box = $('.dq[data-i="' + i + '"]', host);
+      $$('[data-m]', box).forEach(function (b) { b.onclick = function () { dMark('s', i, +b.getAttribute('data-m'), box); }; });
+      var mic = $('.dmic', box); if (!mic) return;
+      mic.onclick = function () {
+        if (DPTS.s[i] !== undefined) return; stop();
+        var r = new SR(); r.lang = 'fr-FR'; r.interimResults = false; r.maxAlternatives = 3; mic.textContent = '⏺ …';
+        r.onresult = function (e) {
+          var alts = []; for (var k = 0; k < e.results[0].length; k++) alts.push(e.results[0][k].transcript);
+          var toks = norm(alts.join(' ')).split(' '), pts;
+          if (it.keys) pts = it.keys.some(function (w) { return heardIt(w, toks); }) ? 1 : 0;
+          else { var ws = norm(it.target).split(' '), g = ws.filter(function (w) { return heardIt(w, toks); }).length; pts = g / ws.length >= 0.85 ? 1 : g / ws.length >= 0.5 ? 0.5 : 0; }
+          $('.dheard', box).textContent = '« ' + alts[0] + ' »'; dMark('s', i, pts, box);
+        };
+        r.onerror = function () { $('.dheard', box).textContent = 'Allow the microphone, or let Mama give the points.'; };
+        r.onend = function () { mic.textContent = '🎤 Parler'; };
+        try { r.start(); } catch (e) {}
+      };
+    });
+  }
+
+  if (N) unitPage(); else { home(); buildDW(); buildDS(); }
   goHash();
 })();
