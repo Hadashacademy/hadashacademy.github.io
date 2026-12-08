@@ -124,13 +124,69 @@ function convHtml(x){
   (x.note?'<p style="margin:6px 0"><b>Nota de la IA:</b> '+esc(x.note)+'</p>':'')+
   x.conv.map(function(m){return '<p style="margin:3px 0"><b>'+(m.who==='Me'?'Estudiante':esc(m.who))+':</b> '+esc(m.t)+'</p>'}).join('')+'</div>';
 }
+/* ---------- 🩺 Diagnóstico por estudiante: junta todos sus exámenes y explica fortalezas, debilidades y qué hacer ---------- */
+var AREAS=[['l','👂 Listening'],['r','📖 Reading'],['w','✍️ Writing'],['s','🗣️ Speaking']];
+var TIPS={
+  l:'Escuchar diálogos cortos 2 veces: la primera para la idea general y la segunda para los detalles (nombres, números, horas). Practicar "¿quién dijo qué?" con los diálogos del libro.',
+  r:'Leer el texto de la unidad en voz alta, subrayar nombres, números y lugares, y contestar las preguntas con Who / Where / When / How many.',
+  w:'Copiar y ordenar oraciones modelo del libro, repasar el orden Sujeto + Verbo + Complemento y escribir 3–5 oraciones sobre sí mismo cada semana.',
+  s:'Practicar con Eli y Joe en /eli, contestar siempre con oraciones completas y repetir en voz alta las preguntas de la unidad.'
+};
+function qkind(q){q=String(q||'').toLowerCase();
+  if(/word is missing|missing word|___/.test(q))return 'palabras que faltan en un diálogo';
+  if(/^who|who says|who said/.test(q))return 'identificar quién dice o hace algo';
+  if(/how many|how much|how old/.test(q))return 'números y cantidades';
+  if(/^when|what time|what day/.test(q))return 'horas, días y fechas';
+  if(/^where/.test(q))return 'lugares';
+  if(/^why/.test(q))return 'razones (Why…?)';
+  if(/order|sentence/.test(q))return 'orden de las palabras en la oración';
+  if(/spell|letters|word/.test(q))return 'escribir palabras (ortografía)';
+  if(/true|false/.test(q))return 'verdadero o falso sobre la lectura';
+  return 'comprensión de detalles';}
+function lvl(p){return p===null?'<span class="note">sin calificar</span>':p>=80?'<b style="color:#1E8449">Fuerte 💪</b>':p>=60?'<b style="color:#B9770E">En camino 🙂</b>':'<b style="color:#C0392B">Necesita refuerzo ⚠️</b>'}
+function diagHtml(exs,names){
+  var by={};
+  exs.forEach(function(e){(e.results||[]).forEach(function(x){(by[x.code]=by[x.code]||[]).push(Object.assign({examTitle:e.title},x))})});
+  var codes=Object.keys(by);if(!codes.length)return '';
+  var cards=codes.map(function(c){
+    var rs=by[c].sort(function(a,b){return String(a.date).localeCompare(String(b.date))}),n=rs.length,last=rs[n-1];
+    var avg=Math.round(rs.reduce(function(t,x){return t+(+x.total||0)},0)/n);
+    var area=AREAS.map(function(a){var vs=rs.map(function(x){return x[a[0]]}).filter(function(v){return v!==null&&v!==undefined});return [a[0],a[1],vs.length?Math.round(vs.reduce(function(t,v){return t+v},0)/vs.length/25*100):null]});
+    var graded=area.filter(function(a){return a[2]!==null}).sort(function(a,b){return a[2]-b[2]});
+    var weak=graded.filter(function(a){return a[2]<60}),mid=graded.filter(function(a){return a[2]>=60&&a[2]<80}),focus=weak.length?weak:mid,strong=graded.filter(function(a){return a[2]>=80});
+    var units={};rs.forEach(function(x){(x.review||[]).forEach(function(u){units[u]=(units[u]||0)+1})});
+    var ulist=Object.keys(units).sort(function(a,b){return units[b]-units[a]}).slice(0,4);
+    var kinds={};rs.forEach(function(x){(x.wrong||[]).forEach(function(w){var k=qkind(w.q);kinds[k]=(kinds[k]||0)+1})});
+    var klist=Object.keys(kinds).sort(function(a,b){return kinds[b]-kinds[a]}).slice(0,3);
+    var leaves=rs.reduce(function(t,x){return t+(x.mode==='exam'?(+x.leaves||0):0)},0);
+    var trend=n>1?(last.total-rs[0].total):null;
+    var name=names[c]||'Sin nombre';
+    var html='<div class="diag" style="border:1px solid #e3e6ef;border-radius:14px;padding:14px 16px;margin:10px 0;background:#fff">'+
+      '<div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap"><div><b style="font-size:17px">'+esc(name)+'</b> <span class="code">'+esc(c)+'</span><br><span class="note">'+n+(n>1?' exámenes':' examen')+' · último: '+esc(last.examTitle||'')+' ('+esc((last.date||'').slice(0,10).split('-').reverse().join('/'))+')</span></div>'+
+      '<div style="text-align:right"><b style="font-size:22px">'+last.total+'</b>/100<br><span class="note">promedio '+avg+(trend!==null?' · '+(trend>0?'⬆️ subió '+trend:trend<0?'⬇️ bajó '+(-trend):'= igual'):'')+'</span></div></div>'+
+      '<table style="margin:10px 0"><tr>'+area.map(function(a){return '<th>'+a[1]+'</th>'}).join('')+'</tr><tr>'+area.map(function(a){return '<td>'+(a[2]===null?'—':a[2]+'%')+'<br>'+lvl(a[2])+'</td>'}).join('')+'</tr></table>'+
+      '<p><b>✅ Fortalezas:</b> '+(strong.length?strong.map(function(a){return a[1]}).join(', '):'todavía ninguna área por encima de 80%; hay que seguir practicando.')+'</p>'+
+      '<p><b>⚠️ Necesita reforzar:</b> '+(weak.length?weak.map(function(a){return a[1]+' ('+a[2]+'%)'}).join(', '):'nada urgente.')+'</p>'+(mid.length?'<p><b>🙂 Puede mejorar:</b> '+mid.map(function(a){return a[1]+' ('+a[2]+'%)'}).join(', ')+'</p>':'')+
+      (klist.length?'<p><b>🔎 Dónde se equivoca más:</b> '+klist.map(function(k){return k+' ('+kinds[k]+')'}).join(', ')+'.</p>':'')+
+      (ulist.length?'<p><b>📚 Unidades para repasar:</b> '+ulist.map(function(u){return 'Unidad '+u}).join(', ')+'.</p>':'')+
+      (focus.length?'<p><b>🎯 Plan sugerido:</b></p><ul style="margin:4px 0 8px 18px">'+focus.slice(0,2).map(function(a){return '<li><b>'+a[1]+':</b> '+TIPS[a[0]]+'</li>'}).join('')+'</ul>':'<p><b>🎯 Plan sugerido:</b> subir de nivel con lecturas y conversaciones de la siguiente unidad.</p>')+
+      (last.note?'<p><b>✍️ Comentario sobre su redacción:</b> '+esc(last.note)+'</p>':'')+
+      (last.s===null||last.s===undefined?'<p class="note">🗣️ El speaking no se calificó en el último examen: evalúalo tú en clase.</p>':'')+
+      (leaves?'<p class="note">⚠️ Salió de la pantalla '+leaves+(leaves>1?' veces':' vez')+' durante los exámenes.</p>':'')+
+      '<button class="btn ghost" type="button" onclick="printDiag(this)">🖨️ Imprimir / PDF</button></div>';
+    return [name,html];
+  }).sort(function(a,b){return a[0].localeCompare(b[0])});
+  return '<details open style="margin:6px 0 20px"><summary style="font-size:18px;font-weight:800;cursor:pointer">🩺 Diagnóstico por estudiante ('+cards.length+')</summary><p class="note">Se calcula con todos los exámenes de cada estudiante. Fuerte = 80% o más · En camino = 60–79% · Necesita refuerzo = menos de 60%.</p>'+cards.map(function(c){return c[1]}).join('')+'</details>';
+}
+function printDiag(b){var card=b.closest('.diag').cloneNode(true);card.querySelector('button').remove();
+  var w=window.open('','_blank');if(!w)return;w.document.write('<!doctype html><meta charset="utf-8"><title>Diagnóstico · Hadash Academy</title><style>body{font-family:Arial,sans-serif;padding:24px;color:#1b2340}table{border-collapse:collapse}th,td{border:1px solid #ddd;padding:6px 10px;text-align:center}.note{color:#667}.code{color:#667;font-size:12px}</style><h2>Hadash Academy · Diagnóstico de inglés</h2>'+card.outerHTML);w.document.close();w.focus();setTimeout(function(){w.print()},300)}
 async function exams(){
   var out=document.getElementById('eout'),names=get(N_KEY,{});out.innerHTML='<p class="note">Cargando…</p>';
   var r=await HadashAccess.ask('exam_list',teacher,{full:true});
   if(!r.ok||!r.data||!Array.isArray(r.data.exams)){out.innerHTML='<p class="msg err">El puente de Sunny todavía no tiene la versión nueva con los exámenes. Hay que actualizar el código del worker en Cloudflare.</p>';return}
   if(!r.data.exams.length){out.innerHTML='<p class="note">Todavía no has creado exámenes.</p>';return}
   var v=function(x){return '<td>'+(x===null||x===undefined?'—':x)+'</td>'};
-  out.innerHTML=r.data.exams.slice().reverse().map(function(e){
+  out.innerHTML=diagHtml(r.data.exams,names)+r.data.exams.slice().reverse().map(function(e){
     var link=location.origin+'/english-lab/exam/?id='+e.id,rs=(e.results||[]).slice().reverse();
     return '<h3 style="margin:18px 0 4px">'+esc(e.title)+'</h3><p class="note" style="margin:0 0 6px">'+esc((e.date||'').slice(0,10).split('-').reverse().join('/'))+' · '+(e.mode==='practice'?'🎈 Práctica':'📝 Examen')+' · <a href="'+esc(link)+'" target="_blank" rel="noopener">'+esc(link)+'</a></p>'+
     (rs.length?'<div style="overflow-x:auto"><table><thead><tr><th>Estudiante</th><th>Fecha</th><th>👂</th><th>📖</th><th>✍️</th><th>🗣️</th><th>Total</th><th>Salidas</th><th>Min</th><th>Repasar</th></tr></thead><tbody>'+
