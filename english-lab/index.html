@@ -18,7 +18,7 @@ button{font:inherit;cursor:pointer;border:0}
 .wrap{max-width:760px;margin:0 auto;padding:0 16px 60px}
 .top{background:linear-gradient(120deg,#0B4FB3,#1673E6 60%,#3BA0FF);color:#fff;padding:18px 0 26px;border-radius:0 0 28px 28px}
 .top .wrap{padding-bottom:0}
-.brand{display:flex;align-items:center;gap:12px}
+.brand{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
 .brand .logo{width:46px;height:46px;border-radius:14px;background:var(--sun);display:flex;align-items:center;justify-content:center;font-size:26px}
 .brand small{display:block;font-weight:700;letter-spacing:.14em;font-size:11px;opacity:.85}
 .brand h1{font-size:26px}
@@ -213,7 +213,7 @@ function home(){
     + card('#kids', '🧒', 'A1 · A2', '#F26B00', 'Junior', 'My English Adventure · Book 1 (A1) · Junior (A2)', 'Listenings, conversations and workbook practice for kids.', `${Object.keys(BOOKS).length} books · Student’s Book &amp; Workbook`)
     + card('teen/', '🎓', 'B1', '#7C3AED', 'Teen', 'My English Adventure · Teen Edition (B1)', 'Talk, read and write: 25 B1 units, Workbook, Sounds lab and tricky words.', 'B1 open · Book &amp; Workbook')
     + card('/eli/?lang=en', '🗣️', 'Speaking', '#1FA55B', 'Talk with Eli & Joe', 'Speaking practice with AI', 'Eli and Joe ask you questions about your book unit. Answer with your voice and get your speaking score.', 'All books · English &amp; French');
-  return `<header class="top"><div class="wrap"><div class="brand"><span class="logo">🦉</span><div><small>MY ENGLISH ADVENTURE · HADASH ACADEMY</small><h1>English Lab</h1></div></div>
+  return `<header class="top"><div class="wrap"><div class="brand"><span class="logo">🦉</span><div><small>MY ENGLISH ADVENTURE · HADASH ACADEMY</small><h1>English Lab</h1></div><a href="/maestra/" style="margin-left:auto;background:#fff;color:#1D3E8A;border-radius:999px;padding:8px 16px;font-weight:800;text-decoration:none;font-size:15px;white-space:nowrap">👩‍🏫 Panel de maestros</a></div>
   <p style="margin:10px 0 0;opacity:.95">Choose your category, or scan the QR code in your book. 🎧💬<br><span style="opacity:.85;font-size:15px">Elige tu categoría o escanea el código QR de tu libro.</span></p></div></header>
   <main class="wrap"><div class="books">${cats}</div>
   <p class="note noprint">Teacher: <a href="#qr">print the QR codes</a></p></main>`;
