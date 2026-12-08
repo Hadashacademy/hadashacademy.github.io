@@ -174,7 +174,7 @@
     var s = SK[ST.si];
     return '<header class="top slim"><div class="wrap"><div class="bar"><b>' + esc(CFG.title) + '</b> · ' + esc(WHO.code) + '</div>' +
       '<div class="steps">' + SK.map(function (x, i) { return '<span class="' + (i < ST.si ? 'done' : i === ST.si ? 'on' : '') + '">' + x[1] + ' ' + x[2] + '</span>'; }).join('') + '</div>' +
-      '<div class="prog"><span>' + s[2] + ' · ' + Math.min(ST.qi + 1, CFG.per) + ' / ' + CFG.per + '</span><span id="tm" class="tm"></span></div></div></header>';
+      '<div class="prog"><span>' + s[2] + ' · ' + Math.min(ST.qi + 1, CFG.per) + ' / ' + CFG.per + '</span><span id="tm" class="tm"></span><button class="fin" type="button" id="fin">🏁 Finish</button></div></div></header>';
   }
   function intro() {
     stopTimer(); var s = SK[ST.si];
@@ -342,6 +342,7 @@
       lang: 'en', level: lvl, age: junior ? 'children 8–11 years old' : 'teenagers 12–16 years old', topic: us.map(function (u) { return u.t; }).join(', '),
       words: shuffle(words).slice(0, 30), questions: shuffle(qs).slice(0, 12), turns: Math.max(3, CFG.per), mode: ST.exam ? 'exam' : 'practice', code: WHO.code
     }).then(function (res) {
+      if (ST.finished) return;
       ST.eli = res;
       us.forEach(function (u) { ST.log.push({ sk: 's', lv: 3, u: u.n, f: res.score / 25, eli: 1 }); });
       ST.si++; if (ST.si >= SK.length) finish(); else intro();
@@ -353,6 +354,7 @@
   function stopTimer() { if (ST && ST.timer) { clearInterval(ST.timer); ST.timer = null; } }
   function tick() { var t = $('#tm'); if (t && ST.timer) { var m = Math.floor(ST.left / 60), s = ST.left % 60; t.textContent = '⏱ ' + m + ':' + (s < 10 ? '0' : '') + s; t.classList.toggle('low', ST.left <= 30); } }
   function timeUp() {
+    if (ST.finished) return;
     var s = SK[ST.si][0]; if (S) S.cancel();
     while (ST.qi < CFG.per) { ST.log.push({ sk: s, lv: ST.level[s], u: 0, f: 0, time: 1 }); ST.qi++; }
     ST.si++; if (ST.si >= SK.length) finish(); else intro();
@@ -388,6 +390,16 @@
     document.body.appendChild(d);
     $('button', d).onclick = function () { d.remove(); try { var de = document.documentElement; (de.requestFullscreen || de.webkitRequestFullscreen || function () {}).call(de); } catch (e) {} if (paused !== null) { startTimer(paused); paused = null; } };
   }
+  /* ---------- botón Finalizar: termina el examen cuando quiera y manda lo que lleva ---------- */
+  document.addEventListener('click', function (e) {
+    if (!e.target || e.target.id !== 'fin' || !ST || ST.finished || $('.away')) return;
+    var d = document.createElement('div'); d.className = 'away';
+    d.innerHTML = '<div><b>🏁 Finish the exam?</b><p>Your answers so far will be sent to your teacher. Questions you did not answer get 0 points.</p>' +
+      '<div class="row" style="justify-content:center;gap:10px"><button class="btn ghost" type="button" id="fno">↩ Keep going</button><button class="btn" type="button" id="fyes">🏁 Finish now</button></div></div>';
+    document.body.appendChild(d);
+    $('#fno', d).onclick = function () { d.remove(); };
+    $('#fyes', d).onclick = function () { d.remove(); finish(); };
+  });
   function tip(t) { var w = $('.tip') || document.createElement('div'); w.className = 'tip'; w.textContent = t; document.body.appendChild(w); clearTimeout(w._t); w._t = setTimeout(function () { w.remove(); }, 1800); }
 
   /* ---------- resultado ---------- */
