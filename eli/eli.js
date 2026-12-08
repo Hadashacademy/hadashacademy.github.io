@@ -61,15 +61,47 @@
     var want = vs.filter(function (v) { return (who === 'Joe' ? mal : fem).test(v.name); });
     return want[0] || vs[0] || null;
   }
+  /* Chrome en Windows a veces se queda mudo: la voz "online" falla sin avisar, speak() justo después de cancel() se pierde,
+     o la lista de voces todavía no ha cargado. Aquí esperamos las voces, damos un respiro después de cancel()
+     y, si la voz no arranca en 2,5 s, reintentamos con una voz instalada en la computadora. */
+  var KEEP = [];
+  function voicesReady() {
+    return new Promise(function (res) {
+      if (!S || S.getVoices().length) return res();
+      var t = setTimeout(res, 1500); S.addEventListener && S.addEventListener('voiceschanged', function h() { clearTimeout(t); S.removeEventListener('voiceschanged', h); res(); });
+    });
+  }
+  function localVoice(lang, who) {
+    var vs = S.getVoices().filter(function (v) { return v.localService && (lang === 'fr' ? /^fr/i.test(v.lang) : /^en/i.test(v.lang)); });
+    var mal = /\bmale\b|guy|david|mark|george|andrew|paul|thomas/i;
+    return (who === 'Joe' ? vs.filter(function (v) { return mal.test(v.name); })[0] : vs.filter(function (v) { return !mal.test(v.name); })[0]) || vs[0] || null;
+  }
   function say(ui, lang, who, text) {
     return new Promise(function (res) {
       var k = who === 'Joe' ? 'joe' : 'eli';
-      if (!S) { ui.talk(k, true); setTimeout(function () { ui.talk(k, false); res(); }, Math.min(6000, 400 + text.length * 55)); return; }
-      S.cancel(); var u = new SpeechSynthesisUtterance(text); u.lang = lang === 'fr' ? 'fr-FR' : 'en-US';
-      var v = pickVoice(lang, who); if (v) u.voice = v; u.rate = lang === 'fr' ? 0.85 : 0.92; u.pitch = who === 'Joe' ? 1.15 : 1.3;
       var done = false, fin = function () { if (done) return; done = true; ui.talk(k, false); res(); };
-      u.onstart = function () { ui.talk(k, true); }; u.onend = u.onerror = fin;
-      ui.talk(k, true); S.speak(u); setTimeout(fin, 20000);
+      if (!S) { ui.talk(k, true); setTimeout(fin, Math.min(6000, 400 + text.length * 55)); return; }
+      ui.talk(k, true);
+      voicesReady().then(function () {
+        try { S.cancel(); } catch (e) {}
+        setTimeout(function () { speak(pickVoice(lang, who), 0); }, 120);
+      });
+      function speak(v, attempt) {
+        var started = false, u = new SpeechSynthesisUtterance(text); KEEP.push(u); if (KEEP.length > 6) KEEP.shift();
+        u.lang = lang === 'fr' ? 'fr-FR' : 'en-US'; if (v) u.voice = v;
+        u.rate = lang === 'fr' ? 0.85 : 0.92; u.pitch = who === 'Joe' ? 1.15 : 1.3; u.volume = 1;
+        u.onstart = function () { started = true; ui.talk(k, true); };
+        u.onend = fin;
+        u.onerror = function () { if (!started && attempt < 2) retry(); else fin(); };
+        try { S.resume(); } catch (e) {}
+        S.speak(u);
+        var guard = setTimeout(function () { if (!started && !done && attempt < 2) retry(); }, 2500);
+        function retry() { clearTimeout(guard); if (done) return; started = true; try { S.cancel(); } catch (e) {}
+          setTimeout(function () { speak(attempt === 0 ? localVoice(lang, who) : null, attempt + 1); }, 150); }
+        /* Chrome corta las frases largas: lo mantenemos despierto */
+        var keep = setInterval(function () { if (done) return clearInterval(keep); if (S.speaking && !S.paused) { try { S.pause(); S.resume(); } catch (e) {} } }, 10000);
+        setTimeout(function () { clearInterval(keep); fin(); }, 25000);
+      }
     });
   }
 
