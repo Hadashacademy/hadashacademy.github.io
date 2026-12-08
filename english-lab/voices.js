@@ -41,12 +41,21 @@
   var KIDS = 'maya leo nina omar sofía sofia sara kevin pedro lucas emily emma valentina diego mateo andrés andres girl boy daniel carla mia'.split(' ');
   var UK = 'emily emma guide tourist scientist librarian'.split(' ');
   var cast = {}, castN = { f: 0, m: 0 };
+  /* Nombres que no están en las listas: Luisa, Laura, Fernanda → mujer (terminan en -a); Isabel, Nicole, Karen → mujer;
+     Javier, Esteban, Raúl → hombre. Los oficios (teacher, guide…) se reparten para que haya variedad. */
+  var FEX = 'isabel nicole karen maite raquel carmen ruth lady woman girl mom grandma sister mother aunt'.split(' ');
+  var ROLE = 'teacher guide nurse seller shopkeeper librarian clerk staff host waiter coach student tourist assistant reporter counselor doctor agent judge friend police officer farmer'.split(' ');
+  function guess(b) {
+    if (FEX.indexOf(b) >= 0 || /[aá]$/.test(b)) return 'f';
+    if (ROLE.indexOf(b) >= 0) return castN.f <= castN.m ? 'f' : 'm';
+    return 'm';
+  }
   function key(who) { return String(who || '').trim().toLowerCase().replace(/^miss\s+/, 'miss_').replace(/\s+/g, '_'); }
   /* La voz de cada personaje: mujer u hombre, niño o adulto, americana o británica. */
   function forWho(who) {
     var k = key(who) || 'narrator';
     if (!cast[k]) {
-      var base = k.split('_')[0], g = F.indexOf(k) >= 0 || F.indexOf(base) >= 0 || /^miss_|^mrs/.test(k) ? 'f' : M.indexOf(k) >= 0 || M.indexOf(base) >= 0 || /^mr_/.test(k) ? 'm' : k === 'narrator' ? 'f' : (castN.f <= castN.m ? 'f' : 'm');
+      var base = k.split('_')[0], g = F.indexOf(k) >= 0 || F.indexOf(base) >= 0 || /^miss_|^mrs|^ms\.?_/.test(k) ? 'f' : M.indexOf(k) >= 0 || M.indexOf(base) >= 0 || /^mr\.?_|^don_/.test(k) ? 'm' : k === 'narrator' ? 'f' : guess(base);
       var a = GB_PAGE || UK.indexOf(base) >= 0 ? 'GB' : 'US', child = KIDS.indexOf(base) >= 0 && g === 'f';
       cast[k] = { g: g, a: a, child: child, i: k === 'narrator' ? 0 : castN[g]++ };
     }

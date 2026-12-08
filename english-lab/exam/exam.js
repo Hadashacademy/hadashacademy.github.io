@@ -25,16 +25,29 @@
   /* ---------- voz en inglés (voices.js escoge las voces naturales) ---------- */
   var S = window.speechSynthesis;
   function voicesEN() { return ((S && S.getVoices()) || []).filter(function (v) { return /^en[-_]us/i.test(v.lang); }); }
-  function speakOne(t, v) { return new Promise(function (res) { var u = new SpeechSynthesisUtterance(t); u.lang = 'en-US'; if (v) u.voice = v; u.rate = 0.92; u.onend = u.onerror = function () { res(); }; S.speak(u); }); }
-  function speak(t) { if (!S) return Promise.resolve(); S.cancel(); var vs = voicesEN(); return speakOne(String(t), vs[0]); }
+  function speakOne(t, v, pitch) { return new Promise(function (res) { var u = new SpeechSynthesisUtterance(t); u.lang = 'en-US'; if (v) u.voice = v; u.rate = 0.92; u.pitch = pitch || 1; u.onend = u.onerror = function () { res(); }; S.speak(u); setTimeout(res, 15000); }); }
+  function speak(t) { if (!S) return Promise.resolve(); S.cancel(); var vs = voicesEN(); return speakOne(String(t), window.HV ? window.HV.forWho('narrator') : vs[0]); }
+  /* Cada personaje con su voz: mujer o hombre según el nombre (voices.js), y un tono distinto para cada uno,
+     así se distinguen aunque la computadora tenga pocas voces. Antes de cada línea se dice el nombre,
+     para que el estudiante sepa quién habla (Javier, Luisa...). */
+  var PITCH = [1, 1.25, 0.8, 1.12, 0.9, 1.35];
   function speakDialogue(lines) {
     if (!S) return Promise.resolve(); S.cancel();
     var vs = voicesEN(), who = {}, n = 0;
     lines.forEach(function (l) { if (!(l[0] in who)) who[l[0]] = n++; });
-    var p = Promise.resolve();
-    lines.forEach(function (l) { p = p.then(function () { return speakOne(l[1], vs.length ? vs[who[l[0]] % vs.length] : null); }); });
+    var narr = window.HV ? window.HV.forWho('narrator') : vs[0], p = Promise.resolve(), last = null;
+    lines.forEach(function (l) {
+      p = p.then(function () {
+        var v = window.HV ? window.HV.forWho(l[0]) : (vs.length ? vs[who[l[0]] % vs.length] : null);
+        var say = function () { return speakOne(l[1], v, PITCH[who[l[0]] % PITCH.length]); };
+        if (l[0] === last) return say();
+        last = l[0];
+        return speakOne(l[0] + '.', narr, 1).then(function () { return new Promise(function (r) { setTimeout(r, 150); }); }).then(say);
+      });
+    });
     return p;
   }
+
   var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
 
   /* ================================================================ INICIO */
