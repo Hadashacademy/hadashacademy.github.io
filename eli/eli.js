@@ -87,20 +87,20 @@
         setTimeout(function () { speak(pickVoice(lang, who), 0); }, 120);
       });
       function speak(v, attempt) {
-        var started = false, u = new SpeechSynthesisUtterance(text); KEEP.push(u); if (KEEP.length > 6) KEEP.shift();
+        var started = false, dead = false, u = new SpeechSynthesisUtterance(text); KEEP.push(u); if (KEEP.length > 6) KEEP.shift();
         u.lang = lang === 'fr' ? 'fr-FR' : 'en-US'; if (v) u.voice = v;
         u.rate = lang === 'fr' ? 0.85 : 0.92; u.pitch = who === 'Joe' ? 1.15 : 1.3; u.volume = 1;
         u.onstart = function () { started = true; ui.talk(k, true); };
-        u.onend = fin;
-        u.onerror = function () { if (!started && attempt < 2) retry(); else fin(); };
+        u.onend = function () { if (!dead) fin(); };
+        u.onerror = function () { if (dead) return; if (!started && attempt < 2) retry(); else fin(); };
         try { S.resume(); } catch (e) {}
         S.speak(u);
         var guard = setTimeout(function () { if (!started && !done && attempt < 2) retry(); }, 2500);
-        function retry() { clearTimeout(guard); if (done) return; started = true; try { S.cancel(); } catch (e) {}
+        function retry() { clearTimeout(guard); if (done || dead) return; dead = true; try { S.cancel(); } catch (e) {}
           setTimeout(function () { speak(attempt === 0 ? localVoice(lang, who) : null, attempt + 1); }, 150); }
         /* Chrome corta las frases largas: lo mantenemos despierto */
         var keep = setInterval(function () { if (done) return clearInterval(keep); if (S.speaking && !S.paused) { try { S.pause(); S.resume(); } catch (e) {} } }, 10000);
-        setTimeout(function () { clearInterval(keep); fin(); }, 25000);
+        setTimeout(function () { clearInterval(keep); if (!dead) fin(); }, 25000);
       }
     });
   }
