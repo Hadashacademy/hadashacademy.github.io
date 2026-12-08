@@ -100,6 +100,54 @@
     var others = shuffle(pool.filter(function (x) { return norm(x) !== norm(right); })).filter(function (x, i, arr) { return arr.map(norm).indexOf(norm(x)) === i; }).slice(0, 2);
     return others.length < 2 ? null : shuffle([right].concat(others));
   }
+  /* Coherencia: las opciones falsas son del MISMO tipo que la respuesta (si preguntan "Who…?", todas son personas;
+     si preguntan "How long…?", todas son tiempos), nunca una mezcla. */
+  function qtype(q) {
+    var t = String(q).toLowerCase().trim();
+    if (/^(who|whose)\b/.test(t)) return 'who';
+    if (/^how (many|much)\b/.test(t)) return 'num';
+    if (/^how old\b/.test(t)) return 'age';
+    if (/^how (long|late|often|far)\b/.test(t)) return t.split(' ')[1];
+    if (/^(when|what time|what day|what year|what month)\b/.test(t)) return 'when';
+    if (/^where\b/.test(t)) return 'where';
+    if (/^why\b/.test(t)) return 'why';
+    var hw = t.match(/^how\s+(\w+)/); if (hw && !/^(do|does|did|can|could|is|are|was|were|will|would|has|have|had|should)$/.test(hw[1])) return 'how-' + hw[1];
+    if (/^how\b/.test(t)) return 'how';
+    if (/^(is|are|am|do|does|did|can|could|was|were|has|have|had|will|would|should)\b/.test(t)) return 'yn';
+    if (/\bname\b/.test(t) && /^what/.test(t)) return 'name';
+    var wh = t.match(/^which\s+(\w+)/); if (wh) return 'which-' + wh[1];
+    var m = t.match(/^what\s+(\w+)/); if (m && /^(color|colour|sport|food|animal|grade|subject|job|instrument|photo|is|are)$/.test(m[1])) return 'what-' + m[1];
+    if (/^what\b.*\b(do|does|did|doing|will|would|can|make)\b/.test(t)) return 'what-do';
+    return 'what';
+  }
+  function wc(x) { return String(x).split(/\s+/).length; }
+  /* forma de la respuesta: oración completa, "because…", "to…", lugar/tiempo con preposición, número, -ing, cita o nombre */
+  var NUMW = /^(\d|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundred|a hundred|about|more|less|over|almost)\b/;
+  function shape(a) {
+    var t = String(a).trim().replace(/^[“"]/, function (m) { return m; }), l = t.toLowerCase(), w = l.replace(/[.,!?]/g, '').split(/\s+/);
+    if (/^[“"«]/.test(t)) return 'quote';
+    if (/^because\b/.test(l)) return 'because';
+    if (/^to\s/.test(l)) return 'to';
+    if (/^(i|you|he|she|it|we|they|there|that|this|these|those)\b/.test(l) && w.length >= 2) return 'clause';
+    if (NUMW.test(l)) return 'num';
+    if (/^(in|at|on|under|near|inside|behind|next|from|into|by|with|for|after|before|during|around|between|across|outside|last|every)\b/.test(l)) return 'pp';
+    if (/^\w+ing\b/.test(l) && !/^(nothing|something|everything|morning|evening|spring|king|ring|thing|string|ceiling|building|wedding|clothing|painting|meeting|reading|swimming|camping)$/.test(w[0])) return 'ing';
+    if (w.length >= 3 && !/,/.test(t) && w.slice(1).some(function (x) { return /^(is|are|was|were|has|have|had|can|will|likes|loves|wants|goes|finds|gets|makes|says|said|went|found|got|made|took|gave|saw|did|does)$/.test(x); })) return 'clause';
+    return 'np';
+  }
+  /* Tipos claros (quién, cuántos, cuándo, dónde, por qué…): opciones de todo el libro. Tipos vagos ("What…?"):
+     solo opciones de la MISMA lectura y con la misma forma; si no alcanza, se usa otra pregunta (verdadero/falso). */
+  var STRONG = /^(who|num|age|long|late|often|far|when|where|why|name|yn|how-old|how-tall|how-fast|how-big)$/;
+  function qaOpts(q, unitPool, widePool) {
+    var ty = qtype(q[0]), right = q[1], n = wc(right), sh = shape(right);
+    function from(pool) {
+      var same = (pool || []).filter(function (x) { return qtype(x[0]) === ty && shape(x[1]) === sh && norm(x[1]) !== norm(right); });
+      if (!STRONG.test(ty) || sh === 'clause' || sh === 'because' || sh === 'to') same = same.filter(function (x) { return Math.abs(wc(x[1]) - n) <= Math.max(2, Math.round(n / 2)); });
+      return opts3(right, same.map(function (x) { return x[1]; }));
+    }
+    return from(unitPool) || (STRONG.test(ty) && sh !== 'clause' ? from(widePool) : null);
+  }
+  function bankQA() { var a = []; BANK.units.forEach(function (u) { (u.qa || []).forEach(function (x) { a.push(x); }); }); return a; }
   /* Cada generador devuelve un ítem nuevo para la habilidad y el nivel, o null si no hay material */
   /* Cada habilidad usa material DISTINTO del libro, para que una parte no le dé las respuestas a otra:
      Listening = diálogos (huecos, quién lo dice) y conversaciones del Workbook · Reading = textos de lectura
@@ -118,10 +166,10 @@
         return { t: 'mc', u: u.n, prompt: 'Listen to the conversation. Who says this sentence?', dialog: u.dlg, text: '“' + l[1] + '”', opts: o, ok: l[0] }; }
     },
     r: {
-      1: function (u) { var t = pick(u.tf); if (!t) return GEN.r[2](u); return { t: 'mc', u: u.n, prompt: 'Read the text. True or false?', read: u.paras, rt: u.rt, text: t[0], opts: ['True', 'False'], ok: t[1] ? 'True' : 'False', fixed: 1 }; },
-      2: function (u) { var q = pick(u.qa); if (!q) return GEN.r[1](u); var o = opts3(q[1], allAnswers('qa').map(function (x) { return x[1]; })); if (!o) return GEN.r[1](u);
+      1: function (u) { var t = pick((u.tf || []).filter(function (x) { return /^[A-Z0-9¿“"]/.test(x[0]); })); if (!t) return GEN.r[2](u); return { t: 'mc', u: u.n, prompt: 'Read the text. True or false?', read: u.paras, rt: u.rt, text: t[0], opts: ['True', 'False'], ok: t[1] ? 'True' : 'False', fixed: 1 }; },
+      2: function (u) { var q = pick(u.qa); if (!q) return GEN.r[1](u); var o = qaOpts(q, allAnswers('qa'), bankQA()); if (!o) return GEN.r[1](u);
         return { t: 'mc', u: u.n, prompt: 'Read the text. Choose the best answer.', read: u.paras, rt: u.rt, text: q[0], opts: o, ok: q[1] }; },
-      3: function (u) { var q = pick(u.qa); if (!q) return GEN.r[1](u); var o = opts3(q[1], u.qa.map(function (x) { return x[1]; })); if (!o) return GEN.r[2](u);
+      3: function (u) { var q = pick(u.qa); if (!q) return GEN.r[1](u); var o = qaOpts(q, u.qa, allAnswers('qa')); if (!o) return GEN.r[1](u);
         return { t: 'mc', u: u.n, prompt: 'Read the text carefully. Choose the best answer.', read: u.paras, rt: u.rt, text: q[0], opts: o, ok: q[1] }; }
     },
     w: {
