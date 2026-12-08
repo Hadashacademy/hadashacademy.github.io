@@ -36,7 +36,7 @@ function login(msg){
 }
 function loadBank(code,cb){
   if(banks[code])return cb(banks[code]);
-  var s=document.createElement('script');s.src='../bank/'+code+'.js?v=1';s.onload=function(){banks[code]=window.EXBANK;cb(banks[code])};document.head.appendChild(s);
+  var s=document.createElement('script');s.src='../bank/'+code+'.js?v=2';s.onload=function(){banks[code]=window.EXBANK;cb(banks[code])};document.head.appendChild(s);
 }
 var F={title:'',book:'teen-a1',from:1,to:2,per:5,min:40,mode:'exam'};
 function form(){

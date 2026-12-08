@@ -73,7 +73,7 @@
   }
   function loadBank() {
     if (!BOOKS[CFG.book]) return fatal('This exam link is not valid.');
-    var s = document.createElement('script'); s.src = 'bank/' + CFG.book + '.js?v=1';
+    var s = document.createElement('script'); s.src = 'bank/' + CFG.book + '.js?v=2';
     s.onload = function () { BANK = window.EXBANK; ready(); };
     s.onerror = function () { fatal('Could not load the exam. Check your internet and try again.'); };
     document.head.appendChild(s);
@@ -88,31 +88,38 @@
     return others.length < 2 ? null : shuffle([right].concat(others));
   }
   /* Cada generador devuelve un ítem nuevo para la habilidad y el nivel, o null si no hay material */
+  /* Cada habilidad usa material DISTINTO del libro, para que una parte no le dé las respuestas a otra:
+     Listening = diálogos (huecos, quién lo dice) y conversaciones del Workbook · Reading = textos de lectura
+     Writing = palabras de la unidad, el texto modelo de escritura y una redacción corregida por la IA · Speaking = Eli y Joe */
   var GEN = {
     l: {
-      1: function (u) { var g = pick(u.gaps); if (!g) return null; var o = opts3(g.ans, u.gaps.map(function (x) { return x.ans; }).concat(allAnswers('words'))); if (!o) return null;
-        return { t: 'mc', u: u.n, prompt: 'Listen. Which word is missing?', audio: g.full, text: g.who + ': ' + g.line, opts: o, ok: g.ans }; },
+      1: function (u) { var g = pick(u.gaps); if (!g) return null; var o = opts3(g.ans, u.gaps.map(function (x) { return x.ans; })); if (!o) return null;
+        return { t: 'mc', u: u.n, prompt: 'Listen to the sentence. Which word is missing?', audio: g.full, text: g.line, opts: o, ok: g.ans }; },
       2: function (u) { var w = pick(u.wb); if (!w) return GEN.l[3](u); var q = pick(w.qs); if (!q) return null;
         return { t: 'mc', u: u.n, prompt: 'Listen to the conversation. Then answer.', dialog: w.lines, text: q.q, opts: q.o.slice(), ok: q.o[q.c] }; },
-      3: function (u) { var t = pick(u.tf); if (!t || !u.paras.length) return null;
-        return { t: 'mc', u: u.n, prompt: 'Listen to the text (you will not see it). True or false?', audio: u.paras.join(' '), text: t[0], opts: ['True', 'False'], ok: t[1] ? 'True' : 'False', fixed: 1 }; }
+      3: function (u) {
+        var who = u.dlg.map(function (l) { return l[0]; }).filter(function (x, i, a) { return x && a.indexOf(x) === i; });
+        var l = pick(u.dlg.filter(function (x) { return x[1].split(' ').length >= 4; }));
+        if (!l || who.length < 2) return GEN.l[2](u);
+        var o = who.length >= 3 ? shuffle([l[0]].concat(shuffle(who.filter(function (x) { return x !== l[0]; })).slice(0, 2))) : who.slice();
+        return { t: 'mc', u: u.n, prompt: 'Listen to the conversation. Who says this sentence?', dialog: u.dlg, text: '“' + l[1] + '”', opts: o, ok: l[0] }; }
     },
     r: {
-      1: function (u) { var t = pick(u.tf); if (!t) return null; return { t: 'mc', u: u.n, prompt: 'Read the text. True or false?', read: u.paras, rt: u.rt, text: t[0], opts: ['True', 'False'], ok: t[1] ? 'True' : 'False', fixed: 1 }; },
-      2: function (u) { var q = pick(u.qa); if (!q) return GEN.r[1](u); var o = opts3(q[1], u.qa.map(function (x) { return x[1]; }).concat(allAnswers('qa').map(function (x) { return x[1]; }))); if (!o) return null;
+      1: function (u) { var t = pick(u.tf); if (!t) return GEN.r[2](u); return { t: 'mc', u: u.n, prompt: 'Read the text. True or false?', read: u.paras, rt: u.rt, text: t[0], opts: ['True', 'False'], ok: t[1] ? 'True' : 'False', fixed: 1 }; },
+      2: function (u) { var q = pick(u.qa); if (!q) return GEN.r[1](u); var o = opts3(q[1], allAnswers('qa').map(function (x) { return x[1]; })); if (!o) return GEN.r[1](u);
         return { t: 'mc', u: u.n, prompt: 'Read the text. Choose the best answer.', read: u.paras, rt: u.rt, text: q[0], opts: o, ok: q[1] }; },
-      3: function (u) { var g = pick(u.gaps); if (!g) return GEN.r[2](u); var o = opts3(g.ans, u.gaps.map(function (x) { return x.ans; })); if (!o) return null;
-        return { t: 'mc', u: u.n, prompt: 'Read the conversation. Complete the sentence.', readDlg: u.dlg, text: g.who + ': ' + g.line, opts: o, ok: g.ans }; }
+      3: function (u) { var q = pick(u.qa); if (!q) return GEN.r[1](u); var o = opts3(q[1], u.qa.map(function (x) { return x[1]; })); if (!o) return GEN.r[2](u);
+        return { t: 'mc', u: u.n, prompt: 'Read the text carefully. Choose the best answer.', read: u.paras, rt: u.rt, text: q[0], opts: o, ok: q[1] }; }
     },
     w: {
-      1: function (u) { var g = pick(u.gaps); if (!g) return null; return { t: 'type', u: u.n, prompt: 'Write the missing word(s). The first letter or the base word is a clue.', text: g.who + ': ' + g.line, hint: g.hint, ok: g.ans }; },
-      2: function (u) { var s = pick(u.sents); if (!s) return null; return { t: 'order', u: u.n, prompt: 'Put the words in order to write the sentence.', sentence: s }; },
-      3: function (u) { if (!u.wtask) return null; return { t: 'free', u: u.n, prompt: u.wtask, cells: u.wcells, words: u.words.length ? u.words : modelWords(u.wmodel), min: /junior-a1|teen-a1|junior-a2/.test(CFG.book) ? 20 : 35 }; }
+      1: function (u) {
+        var w = pick((u.words || []).filter(function (x) { return /^[A-Za-z]{4,10}$/.test(x); })); if (!w) return GEN.w[2](u);
+        return { t: 'spell', u: u.n, prompt: 'Unscramble the letters to write a word from this unit.', word: w.toLowerCase() }; },
+      2: function (u) { var s = pick(u.wsents && u.wsents.length ? u.wsents : u.sents); if (!s) return null; return { t: 'order', u: u.n, prompt: 'Put the words in order to write the sentence.', sentence: s }; },
+      3: function (u) { if (!u.wtask) return null; return { t: 'free', u: u.n, prompt: u.wtask, cells: u.wcells, words: u.words.length ? u.words : modelWords(u.wmodel), min: /junior-a1|teen-a1|junior-a2/.test(CFG.book) ? 25 : 40 }; }
     },
     s: {
-      1: function (u) { var l = pick(u.dlg.filter(function (x) { var n = x[1].split(' ').length; return n >= 3 && n <= 12; })); if (!l) return null; return { t: 'say', u: u.n, prompt: 'Listen and repeat.', audio: l[1], target: l[1] }; },
-      2: function (u) { var s = pick(u.sents.concat(u.sound)); if (!s) return null; return { t: 'say', u: u.n, prompt: 'Read the sentence out loud.', text: s, target: s }; },
-      3: function (u) { var t = pick(u.talk); if (!t) return null; return { t: 'talk', u: u.n, prompt: /\?$/.test(t) ? 'Answer the question. Say 2 or 3 sentences.' : 'Talk about this. Say 2 or 3 sentences.', text: t }; }
+      1: function () { return null; }, 2: function () { return null; }, 3: function () { return null; }
     }
   };
   function modelWords(t) {
@@ -147,8 +154,13 @@
     $('#go').onclick = function () {
       var L0 = 2;
       ST = { si: 0, qi: 0, level: { l: L0, r: L0, w: L0, s: L0 }, seen: {}, log: [], texts: [], leaves: [], t0: Date.now(), timer: null, left: 0, exam: exam, noMic: !SR };
-      if (exam) { secureOn(); try { var de = document.documentElement; (de.requestFullscreen || de.webkitRequestFullscreen || function () {}).call(de); } catch (e) {} }
-      intro();
+      /* pedimos el micrófono ANTES de empezar, para que el permiso no interrumpa el examen después */
+      var mic = navigator.mediaDevices && navigator.mediaDevices.getUserMedia ? navigator.mediaDevices.getUserMedia({ audio: true }).then(function (st) { st.getTracks().forEach(function (t) { t.stop(); }); }).catch(function () {}) : Promise.resolve();
+      $('#go').disabled = true; $('#go').textContent = '🎤 Allow the microphone…';
+      mic.then(function () {
+        if (exam) { secureOn(); try { var de = document.documentElement; (de.requestFullscreen || de.webkitRequestFullscreen || function () {}).call(de); } catch (e) {} }
+        intro();
+      });
     };
   }
   function runHead() {
@@ -244,14 +256,41 @@
         if (ST.answered) return; var t = ta.value.trim(), n = count(t);
         if (n < 3 && !confirm('Your text is very short. Send it anyway?')) return;
         var used = (it.words || []).filter(function (w) { return w && new RegExp('\\b' + norm(w).replace(/[^a-z' ]/g, '') + '\\b').test(norm(t)); }).length;
-        var f = (n >= it.min ? 0.6 : n >= it.min / 2 ? 0.3 : 0) + (used >= 2 || (!it.words.length && n >= it.min) ? 0.4 : used === 1 ? 0.2 : 0);
-        ST.texts.push({ k: 'w', q: it.prompt, a: t.slice(0, 700) }); ta.disabled = true;
-        done(f, 'Your teacher will read your text.');
+        var guess = (n >= it.min ? 0.6 : n >= it.min / 2 ? 0.3 : 0) + (used >= 2 || (!it.words.length && n >= it.min) ? 0.4 : used === 1 ? 0.2 : 0);
+        ta.disabled = true; $('#fv').disabled = true; $('#wc').textContent = 'Checking your text…';
+        gradeWriting(it, t).then(function (g) {
+          ST.texts.push({ k: 'w', q: it.prompt, a: t.slice(0, 600) + (g ? '\n[IA: tarea ' + g.task + '/5 · gramática ' + g.grammar + '/5 · vocabulario ' + g.vocabulary + '/5. ' + g.note + ']' : '') });
+          done(g ? (g.task + g.grammar + g.vocabulary) / 15 : guess, 'Your teacher will read your text.');
+        });
       };
+    },
+    spell: function (it, box) {
+      var letters = it.word.split(''), tiles, line = [];
+      do { tiles = shuffle(letters); } while (tiles.join('') === it.word && letters.length > 1);
+      (function draw() {
+        box.innerHTML = '<div class="oline">' + (line.map(function (i, j) { return '<button type="button" class="tile in" data-j="' + j + '">' + esc(tiles[i]) + '</button>'; }).join('') || '<span class="ohint">…</span>') + '</div>' +
+          '<div class="obank">' + tiles.map(function (c, i) { return '<button type="button" class="tile" data-i="' + i + '" ' + (line.indexOf(i) >= 0 ? 'disabled' : '') + '>' + esc(c) + '</button>'; }).join('') + '</div>' +
+          '<button class="btn" type="button" id="ov">✔ Check</button>';
+        $$('.obank .tile', box).forEach(function (b) { b.onclick = function () { if (!ST.answered) { line.push(+b.getAttribute('data-i')); draw(); } }; });
+        $$('.oline .tile', box).forEach(function (b) { b.onclick = function () { if (!ST.answered) { line.splice(+b.getAttribute('data-j'), 1); draw(); } }; });
+        $('#ov').onclick = function () { if (ST.answered) return; var ok = line.map(function (i) { return tiles[i]; }).join('') === it.word; done(ok ? 1 : 0, ok ? '' : 'The word is <b>' + esc(it.word) + '</b>.'); };
+      })();
     },
     say: function (it, box) { speech(it, box, false); },
     talk: function (it, box) { speech(it, box, true); }
   };
+  /* La IA del puente corrige la redacción (tarea, gramática y vocabulario, 0–5 cada uno) */
+  function gradeWriting(it, text) {
+    if (count(text) < 3) return Promise.resolve({ task: 0, grammar: 0, vocabulary: 0, note: 'Texto vacío o muy corto.' });
+    var msg = 'You are an English writing examiner for ' + (/^junior/.test(CFG.book) ? 'children 8–11' : 'teenagers 12–16') + ', level ' + CFG.book.slice(-2).toUpperCase() + '.\nTask: ' + it.prompt + (it.cells.length ? ' (' + it.cells.join('; ') + ')' : '') + '. Expected length: about ' + it.min + ' words.\n' +
+      'Grade this student text. Give each criterion 0–5 for this level: task (did the student do what the task asks, with enough content), grammar (accuracy), vocabulary (range and correct words for the topic). If the text is not in English or is off-topic, give low marks.\n' +
+      'Reply ONLY with JSON: {"task":n,"grammar":n,"vocabulary":n,"note":"one sentence for the teacher in Spanish"}\n\nSTUDENT TEXT:\n' + text.slice(0, 1500);
+    return api({ code: WHO.code, messages: [{ role: 'user', content: msg }] }).then(function (j) {
+      var m = String(j.text || '').match(/\{[\s\S]*\}/); if (!m) return null; var g = JSON.parse(m[0]);
+      ['task', 'grammar', 'vocabulary'].forEach(function (k) { g[k] = Math.max(0, Math.min(5, Math.round(Number(g[k]) * 2) / 2 || 0)); });
+      g.note = String(g.note || '').slice(0, 200); return g;
+    }).catch(function () { return null; });
+  }
   function count(t) { return (String(t).trim().match(/[A-Za-zÀ-ÿ’']+/g) || []).length; }
   function expand(s) { return s.replace(/\bi'm\b/g, 'i am').replace(/'re\b/g, ' are').replace(/'s\b/g, ' is').replace(/n't\b/g, ' not').replace(/'ll\b/g, ' will').replace(/'d\b/g, ' would').replace(/'ve\b/g, ' have'); }
   function speech(it, box, open) {
@@ -326,13 +365,13 @@
     sec = { block: block, keys: keys, vis: vis, fs: fs, blur: away };
     ['copy', 'cut', 'paste', 'contextmenu', 'drop'].forEach(function (ev) { document.addEventListener(ev, block); });
     document.addEventListener('keydown', keys); document.addEventListener('visibilitychange', vis);
-    document.addEventListener('fullscreenchange', fs); document.addEventListener('webkitfullscreenchange', fs); window.addEventListener('blur', away);
+    document.addEventListener('fullscreenchange', fs); document.addEventListener('webkitfullscreenchange', fs);
   }
   function secureOff() {
     document.body.classList.remove('exam'); var wm = $('.wm'); if (wm) wm.remove(); if (!sec) return;
     ['copy', 'cut', 'paste', 'contextmenu', 'drop'].forEach(function (ev) { document.removeEventListener(ev, sec.block); });
     document.removeEventListener('keydown', sec.keys); document.removeEventListener('visibilitychange', sec.vis);
-    document.removeEventListener('fullscreenchange', sec.fs); document.removeEventListener('webkitfullscreenchange', sec.fs); window.removeEventListener('blur', sec.blur);
+    document.removeEventListener('fullscreenchange', sec.fs); document.removeEventListener('webkitfullscreenchange', sec.fs);
     sec = null; try { if (document.fullscreenElement) document.exitFullscreen(); } catch (e) {}
   }
   function showAway() {

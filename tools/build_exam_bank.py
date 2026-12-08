@@ -35,8 +35,8 @@ def gap_lines(u):
         # convertir la línea con marcadores en una frase con ___ por cada hueco
         for m in re.finditer(r'§(\d+)§', gtxt):
             k = int(m.group(1))
-            s = re.sub(r'§(\d+)§', lambda x: '___' if int(x.group(1)) == k else ans.get('', '') , gtxt)
-            s = re.sub(r'§(\d+)§', '', s)
+            s = re.sub(r'§(\d+)§', lambda x: ' ___ ' if int(x.group(1)) == k else ' ' + gaps[int(x.group(1))]['ans'] + ' ', gtxt)
+            s = re.sub(r'\s+([,.!?;:])', r'\1', re.sub(r'\s+', ' ', s))
             gaps[k]['line'] = clean(s)
             gaps[k]['full'] = clean(txt)
     return full, [g for g in gaps if g and g.get('line') and '___' in g['line']]
@@ -111,6 +111,7 @@ for code, title, path in BOOKS:
             'rt': clean(u.get('rtitle', '')), 'paras': [clean(p) for p in (u.get('paras') or [])], 'tf': tf, 'qa': qa, 'sents': sents,
             'sound': [re.sub(r'^.*?(twister|Practice|Say it fast!?)[^:]*:\s*', '', s, flags=re.I).strip('“” ') for s in sound][:3],
             'talk': talk[:6],
+            'wsents': [x for x in (clean(y) for y in re.findall(r'.+?[.!?](?=\s|$)', re.sub(r'\s+([.!?,])', r'\1', clean(w.get('model', ''))))) if 4 <= len(x.split()) <= 11],
             'wtask': clean(w.get('task_title', '')), 'wcells': [clean(c) for c in (w.get('cells') or [])][:4], 'wmodel': clean(w.get('model', '')),
             'wb': wb.get(u['n'], [])
         })

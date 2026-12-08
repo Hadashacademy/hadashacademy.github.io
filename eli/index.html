@@ -48,7 +48,7 @@ function menu(){
       box.innerHTML='<label class="field">2 · Unité<select id="un">'+U.map(function(u){return '<option value="'+u.n+'">Unité '+u.n+' · '+esc(u.fr)+'</option>'}).join('')+'</select></label>';$('#un').value=P.unit;$('#un').onchange=function(){P.unit=+this.value;set('eli-unit',P.unit)}});return}
     box.innerHTML='<div class="grid2"><label>2 · Book<select id="bk">'+BOOKS.map(function(b){return '<option value="'+b[0]+'">'+b[1]+'</option>'}).join('')+'</select></label><label>3 · Unit<select id="un"></select></label></div>';
     $('#bk').value=P.book;
-    function units(){window.EXBANK=null;load('/english-lab/exam/bank/'+P.book+'.js?v=1',function(){var U=window.EXBANK.units;P.unit=Math.min(Math.max(P.unit,1),U.length);
+    function units(){window.EXBANK=null;load('/english-lab/exam/bank/'+P.book+'.js?v=2',function(){var U=window.EXBANK.units;P.unit=Math.min(Math.max(P.unit,1),U.length);
       $('#un').innerHTML=U.map(function(u){return '<option value="'+u.n+'">'+u.n+' · '+esc(u.t)+'</option>'}).join('');$('#un').value=P.unit;P.bank=window.EXBANK})}
     $('#bk').onchange=function(){P.book=this.value;set('eli-book',P.book);P.unit=1;units()};$('#un').onchange=function(){P.unit=+this.value;set('eli-unit',P.unit)};units();
   }

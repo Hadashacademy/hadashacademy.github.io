@@ -215,6 +215,7 @@
     ST = { who: who, mode: mode, kind: kind, unit: unit, per: per, si: 0, qi: 0, level: {}, used: {}, log: [], leaves: [], t0: Date.now(), timer: null, left: 0 };
     SK.forEach(function (s) { ST.level[s[0]] = mode === 'practice' ? 1 : 2; });
     if (mode === 'exam') {
+      try { navigator.mediaDevices.getUserMedia({ audio: true }).then(function (st) { st.getTracks().forEach(function (t) { t.stop(); }); }).catch(function () {}); } catch (e) {}
       secureOn();
       try { var de = document.documentElement; (de.requestFullscreen || de.webkitRequestFullscreen || function () {}).call(de); } catch (e) {}
     }
@@ -429,14 +430,14 @@
     sec = { block: block, keys: keys, vis: vis, fs: fs, blur: away };
     ['copy', 'cut', 'paste', 'contextmenu'].forEach(function (ev) { document.addEventListener(ev, block); });
     document.addEventListener('keydown', keys); document.addEventListener('visibilitychange', vis);
-    document.addEventListener('fullscreenchange', fs); document.addEventListener('webkitfullscreenchange', fs); window.addEventListener('blur', away);
+    document.addEventListener('fullscreenchange', fs); document.addEventListener('webkitfullscreenchange', fs);
   }
   function secureOff() {
     document.body.classList.remove('exam'); var wm = $('.wm'); if (wm) wm.remove();
     if (!sec) return;
     ['copy', 'cut', 'paste', 'contextmenu'].forEach(function (ev) { document.removeEventListener(ev, sec.block); });
     document.removeEventListener('keydown', sec.keys); document.removeEventListener('visibilitychange', sec.vis);
-    document.removeEventListener('fullscreenchange', sec.fs); document.removeEventListener('webkitfullscreenchange', sec.fs); window.removeEventListener('blur', sec.blur);
+    document.removeEventListener('fullscreenchange', sec.fs); document.removeEventListener('webkitfullscreenchange', sec.fs);
     sec = null;
     try { if (document.fullscreenElement) document.exitFullscreen(); } catch (e) {}
   }
