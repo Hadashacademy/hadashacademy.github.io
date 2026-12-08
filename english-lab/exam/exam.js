@@ -180,7 +180,10 @@
     stopTimer(); var s = SK[ST.si];
     app.innerHTML = runHead() + '<main class="wrap"><section class="card sect"><div class="bigi">' + s[1] + '</div><h2>' + s[2] + '</h2><p class="hint">' + CFG.per + ' questions' + (ST.exam ? ' · ⏱ ' + Math.round(CFG.min / 4 * 10) / 10 + ' minutes' : '') + '</p>' +
       (s[0] === 's' ? '<p class="hint">🗣️ You will talk with <b>Eli and Joe</b>. They ask you questions and you answer with your voice. Speak in full sentences!</p>' + (!SR ? '<p class="warn">This browser cannot use the microphone, so you will type your answers. Your teacher will see it. Chrome or Edge is better.</p>' : '') : '') +
-      '<button class="btn" id="go">Start ▶</button></section></main>';
+      '<button class="btn" id="go">Start ▶</button>' +
+      (s[0] === 's' ? '<p style="margin-top:14px"><button class="btn ghost" type="button" id="nosp">🏁 Finish without Speaking</button></p><p class="hint">Your score will be from Listening, Reading and Writing. Your teacher will grade Speaking.</p>' : '') +
+      '</section></main>';
+    if ($('#nosp')) $('#nosp').onclick = function () { finish(); };
     $('#go').onclick = function () { ST.qi = 0; if (s[0] === 's') return eliSpeaking(); if (ST.exam) startTimer(Math.round(CFG.min * 60 / 4)); ask(); };
   }
   function ask() {
@@ -337,7 +340,8 @@
     var us = units(), qs = [], words = [];
     us.forEach(function (u) { u.talk.forEach(function (t) { qs.push(t); }); (u.words || []).forEach(function (w) { words.push(w); }); });
     var junior = /^junior/.test(CFG.book), lvl = CFG.book.slice(-2).toUpperCase();
-    app.innerHTML = runHead().replace(/<span id="tm" class="tm"><\/span>/, '') + '<main class="wrap"><section class="card"><div id="eli"></div></section></main>';
+    app.innerHTML = runHead().replace(/<span id="tm" class="tm"><\/span>/, '') + '<main class="wrap"><section class="card"><div id="eli"></div><p style="text-align:center;margin-top:12px"><button class="btn ghost" type="button" id="nosp">🏁 Finish without Speaking</button></p></section></main>';
+    $('#nosp').onclick = function () { finish(); };
     window.EliTalk.mount($('#eli'), {
       lang: 'en', level: lvl, age: junior ? 'children 8–11 years old' : 'teenagers 12–16 years old', topic: us.map(function (u) { return u.t; }).join(', '),
       words: shuffle(words).slice(0, 30), questions: shuffle(qs).slice(0, 12), turns: Math.max(3, CFG.per), mode: ST.exam ? 'exam' : 'practice', code: WHO.code
@@ -394,7 +398,7 @@
   document.addEventListener('click', function (e) {
     if (!e.target || e.target.id !== 'fin' || !ST || ST.finished || $('.away')) return;
     var d = document.createElement('div'); d.className = 'away';
-    d.innerHTML = '<div><b>🏁 Finish the exam?</b><p>Your answers so far will be sent to your teacher. Questions you did not answer get 0 points.</p>' +
+    d.innerHTML = '<div><b>🏁 Finish the exam?</b><p>' + (SK[ST.si][0] === 's' ? 'Your score will be from Listening, Reading and Writing. Your teacher will grade Speaking.' : 'Your answers so far will be sent to your teacher. Questions you did not answer get 0 points.') + '</p>' +
       '<div class="row" style="justify-content:center;gap:10px"><button class="btn ghost" type="button" id="fno">↩ Keep going</button><button class="btn" type="button" id="fyes">🏁 Finish now</button></div></div>';
     document.body.appendChild(d);
     $('#fno', d).onclick = function () { d.remove(); };
@@ -409,6 +413,7 @@
     var sc = {}, review = {}, evaluated = 0, sum = 0;
     SK.forEach(function (s) {
       var items = ST.log.filter(function (l) { return l.sk === s[0]; });
+      if (s[0] === 's' && !ST.eli) { sc.s = null; return; }
       if (s[0] === 's' && ST.eli) { sc.s = ST.eli.score; if (ST.eli.score < 12.5) us0().forEach(function (u) { review[u.n] = (review[u.n] || 0) + 1; }); evaluated++; sum += sc.s; return; }
       var got = 0; items.forEach(function (l) { got += l.f * l.lv; if (l.f < 0.75 && l.u) review[l.u] = (review[l.u] || 0) + 1; });
       sc[s[0]] = Math.round(25 * got / (CFG.per * 3) * 2) / 2; evaluated++; sum += sc[s[0]];
@@ -421,7 +426,7 @@
     app.innerHTML = head('Your result', esc(CFG.title)) +
       '<main class="wrap"><section class="card res"><div class="big ' + (total >= 70 ? 'pass' : total >= 50 ? 'almost' : 'more') + '">' + total + '<small>/ 100</small></div>' +
       '<h2 style="text-align:center">' + (total >= 85 ? '🌟 Excellent!' : total >= 70 ? '👏 Very good!' : total >= 50 ? '🙂 Good work!' : '💪 Keep practicing!') + '</h2>' +
-      '<div class="bars">' + SK.map(function (s) { var v = sc[s[0]]; return '<div class="barrow"><span>' + s[1] + ' ' + s[2] + '</span><span class="barbg"><span class="barfg' + (v !== null && v < 12.5 ? ' low' : '') + '" style="width:' + ((v || 0) * 4) + '%"></span></span><b>' + (v === null ? '—' : v + ' / 25') + '</b></div>'; }).join('') + '</div>' +
+      '<div class="bars">' + SK.map(function (s) { var v = sc[s[0]]; return '<div class="barrow"><span>' + s[1] + ' ' + s[2] + '</span><span class="barbg"><span class="barfg' + (v !== null && v < 12.5 ? ' low' : '') + '" style="width:' + ((v || 0) * 4) + '%"></span></span><b>' + (v === null ? (s[0] === 's' ? 'Your teacher' : '—') : v + ' / 25') + '</b></div>'; }).join('') + '</div>' +
       (rev.length ? '<p class="hint">📚 Review: ' + rev.map(function (n) { var u = BANK.units.filter(function (x) { return x.n === n; })[0]; return 'Unit ' + n + (u ? ' · ' + esc(u.t) : ''); }).join(' · ') + '</p>' : '') +
       '<p class="hint">Your writing and speaking answers will be checked by your teacher, so your final grade can change.</p>' +
       '<p class="hint" id="sent">Sending to your teacher…</p></section></main>';
