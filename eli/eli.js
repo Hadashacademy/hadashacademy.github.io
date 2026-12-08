@@ -108,8 +108,8 @@
   /* ---------------- IA (puente de Sunny) ---------------- */
   function ai(code, messages) {
     return fetch(URL_, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code: code, device: device(), messages: messages }) })
-      .then(function (r) { if (r.status === 401) throw 'code'; if (r.status === 409) throw 'device'; if (!r.ok) throw 'down-' + r.status; return r.json(); })
-      .then(function (d) { return String(d.text || d.reply || '').trim(); });
+      .then(function (r) { if (r.status === 401) throw 'code'; if (r.status === 409) throw 'device'; if (!r.ok) return r.json().catch(function () { return {}; }).then(function (j) { throw 'down-' + r.status + (j && j.error ? ' ' + j.error : ''); }); return r.json(); })
+      .then(function (d) { if (d && d.error) throw d.error; return String(d.text || d.reply || '').trim(); });
   }
   var SAFE = 'Stay on safe, positive, family-friendly topics: family, friends, school, food, colors, animals, sports, hobbies, nature, science, helping others. Never mention magic, witches, ghosts, monsters, spirits, supernatural legends, Halloween, carnival, or religious festivals of other traditions.';
   function rules(o) {
