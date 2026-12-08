@@ -128,10 +128,15 @@
   }
   function pick(a) { return a && a.length ? a[rnd(a.length)] : null; }
   function nextItem(sk) {
+    if (sk === 'w' && ST.qi === CFG.per - 1 && !ST.freeDone) {
+      var uf = shuffle(units().filter(function (u) { return u.wtask; }))[0], itf = uf && GEN.w[3](uf);
+      if (itf) { ST.freeDone = 1; itf.lv = 3; itf.sk = 'w'; return itf; }
+    }
     var lv = ST.level[sk], order = [lv, lv - 1, lv + 1, lv - 2, lv + 2].filter(function (x) { return x >= 1 && x <= 3; }), us = units();
     for (var tries = 0; tries < 40; tries++) {
       var L = order[Math.min(order.length - 1, Math.floor(tries / 12))], u = pick(us), it = GEN[sk][L](u);
       if (!it) continue;
+      if (it.t === 'free') { if (ST.freeDone || ST.qi < CFG.per - 1) continue; ST.freeDone = 1; }
       var key = sk + '|' + (it.text || it.sentence || it.audio || it.prompt);
       if (ST.seen[key] && tries < 35) continue;
       ST.seen[key] = 1; it.lv = L; it.sk = sk; return it;
@@ -155,10 +160,12 @@
       var L0 = 2;
       ST = { si: 0, qi: 0, level: { l: L0, r: L0, w: L0, s: L0 }, seen: {}, log: [], texts: [], leaves: [], t0: Date.now(), timer: null, left: 0, exam: exam, noMic: !SR };
       /* pedimos el micrófono ANTES de empezar, para que el permiso no interrumpa el examen después */
+      /* la pantalla completa se pide en el mismo clic (Chrome la bloquea si se pide después) */
+      if (exam) { try { var de0 = document.documentElement; var fp = (de0.requestFullscreen || de0.webkitRequestFullscreen || function () {}).call(de0); if (fp && fp.catch) fp.catch(function () {}); } catch (e) {} }
       var mic = navigator.mediaDevices && navigator.mediaDevices.getUserMedia ? navigator.mediaDevices.getUserMedia({ audio: true }).then(function (st) { st.getTracks().forEach(function (t) { t.stop(); }); }).catch(function () {}) : Promise.resolve();
       $('#go').disabled = true; $('#go').textContent = '🎤 Allow the microphone…';
       mic.then(function () {
-        if (exam) { secureOn(); try { var de = document.documentElement; (de.requestFullscreen || de.webkitRequestFullscreen || function () {}).call(de); } catch (e) {} }
+        if (exam) secureOn();
         intro();
       });
     };

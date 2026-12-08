@@ -76,7 +76,7 @@
   /* ---------------- IA (puente de Sunny) ---------------- */
   function ai(code, messages) {
     return fetch(URL_, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code: code, device: device(), messages: messages }) })
-      .then(function (r) { if (r.status === 401) throw 'code'; if (r.status === 409) throw 'device'; if (!r.ok) throw 'down'; return r.json(); })
+      .then(function (r) { if (r.status === 401) throw 'code'; if (r.status === 409) throw 'device'; if (!r.ok) throw 'down-' + r.status; return r.json(); })
       .then(function (d) { return String(d.text || d.reply || '').trim(); });
   }
   var SAFE = 'Stay on safe, positive, family-friendly topics: family, friends, school, food, colors, animals, sports, hobbies, nature, science, helping others. Never mention magic, witches, ghosts, monsters, spirits, supernatural legends, Halloween, carnival, or religious festivals of other traditions.';
@@ -140,7 +140,7 @@
       dots();
       root.querySelector('#ejgo').onclick = function () { aiTurn(); };
       function fail(e) {
-        ui.bubble(e === 'code' ? 'Your student code did not work.' : e === 'device' ? 'Your code is active on another device.' : (L === 'fr' ? 'Eli et Joe ne répondent pas. Vérifie ton internet.' : 'Eli and Joe are not answering. Check your internet.'));
+        ui.bubble(e === 'code' ? 'Your student code did not work.' : e === 'device' ? 'Your code is active on another device.' : (L === 'fr' ? 'Eli et Joe ne répondent pas. Vérifie ton internet.' : 'Eli and Joe are not answering. Check your internet.') + ' <small>(' + esc(String(e && e.message || e)) + ')</small>');
         ctrl.innerHTML = '<button class="ej-btn ghost" type="button" id="ejre">↺ ' + (L === 'fr' ? 'Réessayer' : 'Try again') + '</button>';
         root.querySelector('#ejre').onclick = function () { aiTurn(); };
       }
@@ -163,15 +163,16 @@
           root.querySelector('#ejk').onclick = function () { go(''); };
           return;
         }
-        var misses = 0;
-        ctrl.innerHTML = '<button class="ej-btn" type="button" id="ejm">' + T.speak + '</button><div class="ej-live" id="ejl"></div><button class="ej-btn ghost" type="button" id="ejk">' + T.skip + '</button>';
+        var misses = 0, cur = null;
+        ctrl.innerHTML = '<button class="ej-btn" type="button" id="ejm">' + T.speak + '</button><div class="ej-live" id="ejl"></div><button class="ej-btn ghost" type="button" id="ejw">⌨️ ' + T.type + '</button><button class="ej-btn ghost" type="button" id="ejk">' + T.skip + '</button>';
         root.querySelector('#ejk').onclick = function () { answer('', null); };
+        root.querySelector('#ejw').onclick = function () { cur && cur.abort && cur.abort(); typed = true; studentTurn(r); };
         var btn = root.querySelector('#ejm'), live = root.querySelector('#ejl');
         btn.onclick = listen;
         if (o.autoMic !== false) setTimeout(listen, 250);
         function listen() {
           if (S) S.cancel();
-          var rec = new SR(), finals = [], cf = [], interim = '', quiet = null, stopped = false;
+          var rec = new SR(); cur = rec; var finals = [], cf = [], interim = '', quiet = null, stopped = false;
           rec.lang = L === 'fr' ? 'fr-FR' : 'en-US'; rec.continuous = true; rec.interimResults = true; rec.maxAlternatives = 1;
           btn.textContent = T.stop; btn.classList.add('rec'); live.textContent = T.listening; ui.listen(true);
           btn.onclick = function () { stopped = true; try { rec.stop(); } catch (e) {} };
@@ -184,7 +185,12 @@
             }
             live.textContent = '“' + (finals.join(' ') + ' ' + interim).trim() + '”'; arm(2600);
           };
-          rec.onerror = function (e) { if (e.error === 'not-allowed' || e.error === 'service-not-allowed') { typed = true; live.textContent = L === 'fr' ? 'Le micro est bloqué. Écris ta réponse.' : 'The microphone is blocked. Type your answer.'; studentTurn(r); } };
+          rec.onerror = function (e) {
+            if (/not-allowed|service-not-allowed|audio-capture|network|language-not-supported/.test(e.error)) {
+              typed = true; o.micErr = e.error; studentTurn(r);
+              var m = root.querySelector('#ejc'); if (m) m.insertAdjacentHTML('afterbegin', '<p class="ej-live">' + (L === 'fr' ? 'Le micro ne marche pas ici (' + e.error + '). Écris ta réponse.' : 'The microphone is not working here (' + e.error + '). Type your answer.') + '</p>');
+            }
+          };
           rec.onend = function () {
             clearTimeout(quiet); ui.listen(false); btn.classList.remove('rec'); btn.textContent = T.speak; btn.onclick = listen;
             if (typed) return;
