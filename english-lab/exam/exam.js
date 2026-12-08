@@ -219,7 +219,7 @@
       '<button class="btn big" id="go">Start the exam ▶</button></section></main>';
     $('#go').onclick = function () {
       var L0 = 2;
-      ST = { si: 0, qi: 0, level: { l: L0, r: L0, w: L0, s: L0 }, seen: {}, log: [], texts: [], leaves: [], t0: Date.now(), timer: null, left: 0, exam: exam, noMic: !SR };
+      ST = { si: 0, qi: 0, level: { l: L0, r: L0, w: L0, s: L0 }, seen: {}, log: [], texts: [], wrong: [], leaves: [], t0: Date.now(), timer: null, left: 0, exam: exam, noMic: !SR };
       /* pedimos el micrófono ANTES de empezar, para que el permiso no interrumpa el examen después */
       /* la pantalla completa se pide en el mismo clic (Chrome la bloquea si se pide después) */
       if (exam) { try { var de0 = document.documentElement; var fp = (de0.requestFullscreen || de0.webkitRequestFullscreen || function () {}).call(de0); if (fp && fp.catch) fp.catch(function () {}); } catch (e) {} }
@@ -261,6 +261,9 @@
     if (ST.answered) return; ST.answered = true;
     var it = ST.cur; frac = Math.max(0, Math.min(1, frac));
     ST.log.push({ sk: it.sk, lv: it.lv, u: it.u, f: frac });
+    /* respuestas incorrectas para la maestra: pregunta, lo que contestó y lo correcto */
+    if (frac < 1 && ST.ans && ST.wrong.length < 40) ST.wrong.push({ k: it.sk, q: String(it.text || it.prompt || '').slice(0, 200), a: String(ST.ans.a || '—').slice(0, 160), c: String(ST.ans.c || '').slice(0, 160) });
+    ST.ans = null;
     ST.level[it.sk] = Math.max(1, Math.min(3, ST.level[it.sk] + (frac >= 0.75 ? 1 : frac < 0.5 ? -1 : 0)));
     ST.qi++;
     if (!ST.exam) { $('#qf').innerHTML = (frac >= 0.75 ? '✅ <b>Great!</b>' : frac >= 0.5 ? '🙂 <b>Almost!</b>' : '💪 <b>Not yet.</b>') + (extra ? ' ' + extra : ''); $('#qn2').hidden = false; $('#qn2').onclick = ask; }
@@ -287,7 +290,7 @@
           if (ST.answered) return; var ok = o[+b.getAttribute('data-k')] === it.ok;
           if (!ST.exam) { b.classList.add(ok ? 'ok' : 'bad'); if (!ok) $$('.qo', box).forEach(function (x) { if (o[+x.getAttribute('data-k')] === it.ok) x.classList.add('ok'); }); }
           else b.classList.add('sel');
-          if (S) S.cancel(); done(ok ? 1 : 0);
+          ST.ans = { a: o[+b.getAttribute('data-k')], c: it.ok }; if (S) S.cancel(); done(ok ? 1 : 0);
         };
       });
     },
@@ -298,7 +301,7 @@
       $('#tf').onsubmit = function (e) {
         e.preventDefault(); if (ST.answered) return;
         var a = norm($('#ti').value), w = norm(it.ok), ok = a === w || expand(a) === expand(w);
-        $('#ti').disabled = true; $('#ti').classList.add(ST.exam ? 'sel' : ok ? 'ok' : 'bad');
+        ST.ans = { a: $('#ti').value, c: it.ok }; $('#ti').disabled = true; $('#ti').classList.add(ST.exam ? 'sel' : ok ? 'ok' : 'bad');
         done(ok ? 1 : 0, ok ? '' : 'Answer: <b>' + esc(it.ok) + '</b>');
       };
     },
@@ -313,7 +316,7 @@
         $$('.oline .tile', box).forEach(function (b) { b.onclick = function () { if (!ST.answered) { line.splice(+b.getAttribute('data-j'), 1); draw(); } }; });
         $('#ov').onclick = function () {
           if (ST.answered) return; var got = line.map(function (i) { return toks[i]; }), right = 0;
-          got.forEach(function (w, k) { if (w === toks[k]) right++; });
+          got.forEach(function (w, k) { if (w === toks[k]) right++; }); ST.ans = { a: got.join(' '), c: it.sentence };
           done(got.join(' ') === it.sentence ? 1 : right / toks.length >= 0.6 ? 0.5 : 0, '<br>“' + esc(it.sentence) + '”');
         };
       })();
@@ -344,7 +347,7 @@
           '<button class="btn" type="button" id="ov">✔ Check</button>';
         $$('.obank .tile', box).forEach(function (b) { b.onclick = function () { if (!ST.answered) { line.push(+b.getAttribute('data-i')); draw(); } }; });
         $$('.oline .tile', box).forEach(function (b) { b.onclick = function () { if (!ST.answered) { line.splice(+b.getAttribute('data-j'), 1); draw(); } }; });
-        $('#ov').onclick = function () { if (ST.answered) return; var ok = line.map(function (i) { return tiles[i]; }).join('') === it.word; done(ok ? 1 : 0, ok ? '' : 'The word is <b>' + esc(it.word) + '</b>.'); };
+        $('#ov').onclick = function () { if (ST.answered) return; var ok = line.map(function (i) { return tiles[i]; }).join('') === it.word; ST.ans = { a: line.map(function (i) { return tiles[i]; }).join(''), c: it.word }; done(ok ? 1 : 0, ok ? '' : 'The word is <b>' + esc(it.word) + '</b>.'); };
       })();
     },
     say: function (it, box) { speech(it, box, false); },
@@ -481,7 +484,7 @@
     });
     var total = evaluated ? Math.round(sum * 100 / (25 * evaluated)) : 0;
     var rev = Object.keys(review).sort(function (a, b) { return review[b] - review[a]; }).map(Number).slice(0, 6);
-    var res = { id: Date.now().toString(36) + rnd(1e4).toString(36), exam: CFG.id, title: CFG.title, book: CFG.book, code: WHO.code, date: new Date().toISOString(), l: sc.l, r: sc.r, w: sc.w, s: sc.s, total: total, review: rev, leaves: ST.leaves.length, leaveTimes: ST.leaves.slice(0, 20), mins: Math.round((Date.now() - ST.t0) / 60000), mode: ST.exam ? 'exam' : 'practice', noMic: !!(ST.eli && ST.eli.typed), texts: ST.texts.slice(0, 6),
+    var res = { id: Date.now().toString(36) + rnd(1e4).toString(36), exam: CFG.id, title: CFG.title, book: CFG.book, code: WHO.code, date: new Date().toISOString(), l: sc.l, r: sc.r, w: sc.w, s: sc.s, total: total, review: rev, wrong: ST.wrong, leaves: ST.leaves.length, leaveTimes: ST.leaves.slice(0, 20), mins: Math.round((Date.now() - ST.t0) / 60000), mode: ST.exam ? 'exam' : 'practice', noMic: !!(ST.eli && ST.eli.typed), texts: ST.texts.slice(0, 6),
       crit: ST.eli ? ST.eli.crit : null, note: ST.eli ? ST.eli.teacher : '', conv: ST.eli ? ST.eli.conv.slice(0, 30).map(function (c) { return { who: c.who, t: String(c.t).slice(0, 300) }; }) : [] };
     var pend = store('el-exam-pending') || []; pend.push(res); store('el-exam-pending', pend.slice(-30));
     app.innerHTML = head('Your result', esc(CFG.title)) +

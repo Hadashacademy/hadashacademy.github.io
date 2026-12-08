@@ -153,6 +153,7 @@ export default {
         mins: Math.max(0, Math.min(600, parseInt(r.mins, 10) || 0)), noMic: !!r.noMic,
         texts: (Array.isArray(r.texts) ? r.texts : []).slice(0, 6).map(t => ({ k: t && t.k === "s" ? "s" : "w", q: txt(t && t.q, 200), a: txt(t && t.a, 700) })),
         conv, crit, note: txt(r.note, 400),
+        wrong: (Array.isArray(r.wrong) ? r.wrong : []).slice(0, 40).map(x => ({ k: ["l", "r", "w", "s"].includes(x && x.k) ? x.k : "", q: txt(x && x.q, 200), a: txt(x && x.a, 160), c: txt(x && x.c, 160) })),
       };
       const key = "examres:" + id;
       const list = (await env.DEVICES.get(key, "json")) || [];
