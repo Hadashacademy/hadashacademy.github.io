@@ -86,7 +86,7 @@ function draw(codes,msg,cls){
   '<div class="card note"><b>¿Cómo funciona?</b><br>Cada código se amarra al primer equipo donde el estudiante lo escribe (computadora, tablet o celular, y en ese navegador). '+
   'Si el estudiante cambia de equipo, cambia de navegador o borra los datos del navegador, libera su código aquí y él lo vuelve a escribir en el equipo nuevo. '+
   'Tu código de maestra funciona en cualquier equipo. Los nombres que escribes se guardan solo en este equipo.</div>';
-  app.querySelectorAll('[data-n]').forEach(function(i){i.onchange=function(){var n=get(N_KEY,{});n[i.dataset.n]=i.value.trim();set(N_KEY,n)}});
+  app.querySelectorAll('[data-n]').forEach(function(i){i.onchange=function(){var n=get(N_KEY,{});n[i.dataset.n]=i.value.trim();set(N_KEY,n);syncNames()}});
   app.querySelectorAll('[data-r]').forEach(function(b){b.onclick=async function(){
     var c=b.dataset.r;
     if(b.dataset.sure!=='1'){b.dataset.sure='1';b.className='danger';b.textContent='¿Seguro? Liberar';
@@ -160,7 +160,7 @@ function diagHtml(exs,names){
     var klist=Object.keys(kinds).sort(function(a,b){return kinds[b]-kinds[a]}).slice(0,3);
     var leaves=rs.reduce(function(t,x){return t+(x.mode==='exam'?(+x.leaves||0):0)},0);
     var trend=n>1?(last.total-rs[0].total):null;
-    var name=names[c]||'Sin nombre';
+    var name=names[c]||(by[c].filter(function(x){return x.name}).pop()||{}).name||'Sin nombre';
     var html='<div class="diag" style="border:1px solid #e3e6ef;border-radius:14px;padding:14px 16px;margin:10px 0;background:#fff">'+
       '<div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap"><div><b style="font-size:17px">'+esc(name)+'</b> <span class="code">'+esc(c)+'</span><br><span class="note">'+n+(n>1?' exámenes':' examen')+' · último: '+esc(last.examTitle||'')+' ('+esc((last.date||'').slice(0,10).split('-').reverse().join('/'))+')</span></div>'+
       '<div style="text-align:right"><b style="font-size:22px">'+last.total+'</b>/100<br><span class="note">promedio '+avg+(trend!==null?' · '+(trend>0?'⬆️ subió '+trend:trend<0?'⬇️ bajó '+(-trend):'= igual'):'')+'</span></div></div>'+
@@ -180,7 +180,10 @@ function diagHtml(exs,names){
 }
 function printDiag(b){var card=b.closest('.diag').cloneNode(true);card.querySelector('button').remove();
   var w=window.open('','_blank');if(!w)return;w.document.write('<!doctype html><meta charset="utf-8"><title>Diagnóstico · Hadash Academy</title><style>body{font-family:Arial,sans-serif;padding:24px;color:#1b2340}table{border-collapse:collapse}th,td{border:1px solid #ddd;padding:6px 10px;text-align:center}.note{color:#667}.code{color:#667;font-size:12px}</style><h2>Hadash Academy · Diagnóstico de inglés</h2>'+card.outerHTML);w.document.close();w.focus();setTimeout(function(){w.print()},300)}
+/* los nombres que pones aquí se guardan también en el puente: la matrícula del estudiante trae su nombre sola */
+function syncNames(){try{if(typeof teacher!=='undefined'&&teacher)HadashAccess.ask('names_set',teacher,{names:get(N_KEY,{})})}catch(e){}}
 async function exams(){
+  syncNames();
   var out=document.getElementById('eout'),names=get(N_KEY,{});out.innerHTML='<p class="note">Cargando…</p>';
   var r=await HadashAccess.ask('exam_list',teacher,{full:true});
   if(!r.ok||!r.data||!Array.isArray(r.data.exams)){out.innerHTML='<p class="msg err">El puente de Sunny todavía no tiene la versión nueva con los exámenes. Hay que actualizar el código del worker en Cloudflare.</p>';return}
@@ -190,7 +193,7 @@ async function exams(){
     var link=location.origin+'/english-lab/exam/?id='+e.id,rs=(e.results||[]).slice().reverse();
     return '<h3 style="margin:18px 0 4px">'+esc(e.title)+'</h3><p class="note" style="margin:0 0 6px">'+esc((e.date||'').slice(0,10).split('-').reverse().join('/'))+' · '+(e.mode==='practice'?'🎈 Práctica':'📝 Examen')+' · <a href="'+esc(link)+'" target="_blank" rel="noopener">'+esc(link)+'</a></p>'+
     (rs.length?'<div style="overflow-x:auto"><table><thead><tr><th>Estudiante</th><th>Fecha</th><th>👂</th><th>📖</th><th>✍️</th><th>🗣️</th><th>Total</th><th>Salidas</th><th>Min</th><th>Repasar</th></tr></thead><tbody>'+
-    rs.map(function(x){return '<tr><td>'+esc(names[x.code]||'Sin nombre')+'<br><span class="code">'+esc(x.code)+'</span></td><td>'+esc((x.date||'').slice(0,10).split('-').reverse().join('/'))+'</td>'+v(x.l)+v(x.r)+v(x.w)+v(x.s)+'<td><b>'+x.total+'</b>/100'+(x.noMic?'<br><small>sin micrófono</small>':'')+'</td>'+
+    rs.map(function(x){return '<tr><td>'+esc(names[x.code]||x.name||'Sin nombre')+'<br><span class="code">'+esc(x.code)+'</span></td><td>'+esc((x.date||'').slice(0,10).split('-').reverse().join('/'))+'</td>'+v(x.l)+v(x.r)+v(x.w)+v(x.s)+'<td><b>'+x.total+'</b>/100'+(x.noMic?'<br><small>sin micrófono</small>':'')+'</td>'+
       '<td>'+(x.mode==='exam'?(x.leaves?'<span class="pill off" title="'+esc((x.leaveTimes||[]).join(', '))+'">⚠️ '+x.leaves+'</span>':'0'):'—')+'</td><td>'+(x.mins||0)+'</td><td>'+(x.review&&x.review.length?x.review.map(function(n){return 'U'+n}).join(', '):'—')+'</td></tr>'+
       ((x.texts&&x.texts.length)||(x.conv&&x.conv.length)?'<tr><td colspan="10"><details><summary>Ver lo que escribió y la conversación con Eli y Joe</summary>'+(x.texts||[]).map(function(t){return '<p style="margin:6px 0"><b>'+(t.k==='w'?'✍️ ':'🗣️ ')+esc(t.q)+'</b><br>'+esc(t.a)+'</p>'}).join('')+convHtml(x)+'</details></td></tr>':'')+
       (x.wrong&&x.wrong.length?'<tr><td colspan="10"><details><summary>❌ Ver sus respuestas incorrectas ('+x.wrong.length+')</summary><table style="margin-top:6px"><tr><th>Parte</th><th>Pregunta</th><th>Contestó</th><th>Correcta</th></tr>'+x.wrong.map(function(w){return '<tr><td>'+({l:'👂',r:'📖',w:'✍️',s:'🗣️'}[w.k]||'')+'</td><td>'+esc(w.q)+'</td><td style="color:#C0392B">'+esc(w.a)+'</td><td style="color:#1E8449"><b>'+esc(w.c)+'</b></td></tr>'}).join('')+'</table></details></td></tr>':'')}).join('')+'</tbody></table></div>':'<p class="note">Todavía nadie ha hecho este examen.</p>');

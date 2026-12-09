@@ -126,7 +126,19 @@ export default {
     }
 
     // Is this device still allowed? (pages ask this when they open)
-    if (body.action === "check") return json({ ok: true, role: isTeacher ? "teacher" : "student" }, 200);
+    // Nombres de los estudiantes (los pone la maestra en su panel): así la matrícula trae el nombre sola
+    if (body.action === "names_set") {
+      if (!isTeacher) return json({ error: "invalid_code" }, 401);
+      const src = body.names && typeof body.names === "object" ? body.names : {};
+      const clean = {};
+      Object.keys(src).slice(0, 500).forEach(k => { const c = up(k), n = String(src[k] || "").replace(/[<>]/g, "").trim().slice(0, 60); if (c && n) clean[c] = n; });
+      await env.DEVICES.put("names", JSON.stringify(clean));
+      return json({ ok: true, n: Object.keys(clean).length }, 200);
+    }
+    if (body.action === "check") {
+      const names = (await env.DEVICES.get("names", "json")) || {};
+      return json({ ok: true, role: isTeacher ? "teacher" : "student", name: names[code] || "" }, 200);
+    }
 
     // English Lab exam: open the settings of one exam (student link …/english-lab/exam/?id=ID)
     if (body.action === "exam_get") {
@@ -145,7 +157,7 @@ export default {
       const conv = (Array.isArray(r.conv) ? r.conv : []).slice(0, 30).map(c => ({ who: txt(c && c.who, 8), t: txt(c && c.t, 300) }));
       const crit = r.crit && typeof r.crit === "object" ? Object.fromEntries(["fluency", "vocabulary", "grammar", "pronunciation"].map(k => [k, Math.max(0, Math.min(5, Math.round(Number(r.crit[k]) * 2) / 2 || 0))])) : null;
       const clean = {
-        rid: txt(r.id, 20), code, date: txt(r.date, 30), title: txt(r.title, 80), book: txt(r.book, 12), mode: r.mode === "practice" ? "practice" : "exam",
+        rid: txt(r.id, 20), code, name: txt(r.name, 60), date: txt(r.date, 30), title: txt(r.title, 80), book: txt(r.book, 12), mode: r.mode === "practice" ? "practice" : "exam",
         l: sc(r.l), r: sc(r.r), w: sc(r.w), s: sc(r.s), total: Math.max(0, Math.min(100, parseInt(r.total, 10) || 0)),
         review: (Array.isArray(r.review) ? r.review : []).map(Number).filter(n => n >= 1 && n <= 25).slice(0, 6),
         leaves: Math.max(0, Math.min(999, parseInt(r.leaves, 10) || 0)),

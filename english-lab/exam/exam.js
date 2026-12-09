@@ -94,14 +94,21 @@
     var code = store('hadash-sunny-code') || '';
     app.innerHTML = head(CFG ? CFG.title : 'English exam', CFG ? esc(BOOKS[CFG.book] || '') + ' · Units ' + CFG.from + '–' + CFG.to : 'Hadash Academy') +
       '<main class="wrap"><section class="card"><h2>🎫 Your student code</h2>' + (msg ? '<p class="warn">' + esc(msg) + '</p>' : '') +
-      '<p class="hint">Type your Hadash Academy student code to start the exam.</p>' +
-      '<form class="row" id="lf"><input id="lc" value="' + esc(code) + '" placeholder="HADASH-…" autocomplete="off" aria-label="Student code"><button class="btn" type="submit">Start</button></form></section></main>';
+      '<p class="hint">Type your Hadash Academy student code and your name to start the exam.</p>' +
+      '<form id="lf"><label class="lbl" for="lc">🎫 Student code</label><input id="lc" value="' + esc(code) + '" placeholder="HADASH-…" autocomplete="off" aria-label="Student code">' +
+      '<label class="lbl" for="ln">🙂 Your name</label><input id="ln" value="' + esc(store('hadash-student-name') || '') + '" placeholder="First and last name" autocomplete="name" maxlength="60" aria-label="Your name">' +
+      '<p class="hint" style="margin-top:6px">If your teacher already saved your name, it appears by itself.</p>' +
+      '<button class="btn" type="submit" style="margin-top:10px">Start</button></form></section></main>';
     $('#lf').onsubmit = function (e) {
       e.preventDefault(); var v = $('#lc').value.trim().toUpperCase(); if (!v) return; $('#lf button').disabled = true;
       api({ code: v, action: 'check' }).then(function (j) {
         if (j._status === 401) return login(id, 'That code did not work. Check it or ask your teacher.');
         if (j._status === 409) return login(id, 'This code is active on another device. Ask your teacher to release it.');
-        store('hadash-sunny-code', v); WHO = { code: v };
+        /* el nombre: el que guardó la maestra con la matrícula; si no hay, el que escribió el estudiante */
+        var typed = ($('#ln') && $('#ln').value || '').replace(/[<>]/g, '').trim().slice(0, 60), nm = (j.name || '').trim() || typed;
+        if (!nm) { $('#lf button').disabled = false; $('#ln').focus(); $('#ln').style.borderColor = '#C0392B'; return; }
+        if (typed) store('hadash-student-name', typed);
+        store('hadash-sunny-code', v); WHO = { code: v, name: nm };
         if (CFG) return loadBank();
         api({ code: v, action: 'exam_get', id: id }).then(function (k) {
           if (k._status === 200 && k.exam) { CFG = k.exam; CFG.id = id; loadBank(); }
@@ -260,7 +267,7 @@
   }
   function runHead() {
     var s = SK[ST.si];
-    return '<header class="top slim"><div class="wrap"><div class="bar"><b>' + esc(CFG.title) + '</b> · ' + esc(WHO.code) + '</div>' +
+    return '<header class="top slim"><div class="wrap"><div class="bar"><b>' + esc(CFG.title) + '</b> · ' + (WHO.name ? esc(WHO.name) + ' · ' : '') + esc(WHO.code) + '</div>' +
       '<div class="steps">' + SK.map(function (x, i) { return '<span class="' + (i < ST.si ? 'done' : i === ST.si ? 'on' : '') + '">' + x[1] + ' ' + x[2] + '</span>'; }).join('') + '</div>' +
       '<div class="prog"><span>' + s[2] + ' · ' + Math.min(ST.qi + 1, CFG.per) + ' / ' + CFG.per + '</span><span id="tm" class="tm"></span><button class="fin" type="button" id="fin">🏁 Finish</button></div></div></header>';
   }
@@ -512,7 +519,7 @@
     });
     var total = evaluated ? Math.round(sum * 100 / (25 * evaluated)) : 0;
     var rev = Object.keys(review).sort(function (a, b) { return review[b] - review[a]; }).map(Number).slice(0, 6);
-    var res = { id: Date.now().toString(36) + rnd(1e4).toString(36), exam: CFG.id, title: CFG.title, book: CFG.book, code: WHO.code, date: new Date().toISOString(), l: sc.l, r: sc.r, w: sc.w, s: sc.s, total: total, review: rev, wrong: ST.wrong, leaves: ST.leaves.length, leaveTimes: ST.leaves.slice(0, 20), mins: Math.round((Date.now() - ST.t0) / 60000), mode: ST.exam ? 'exam' : 'practice', noMic: !!(ST.eli && ST.eli.typed), texts: ST.texts.slice(0, 6),
+    var res = { id: Date.now().toString(36) + rnd(1e4).toString(36), exam: CFG.id, title: CFG.title, book: CFG.book, code: WHO.code, name: WHO.name || '', date: new Date().toISOString(), l: sc.l, r: sc.r, w: sc.w, s: sc.s, total: total, review: rev, wrong: ST.wrong, leaves: ST.leaves.length, leaveTimes: ST.leaves.slice(0, 20), mins: Math.round((Date.now() - ST.t0) / 60000), mode: ST.exam ? 'exam' : 'practice', noMic: !!(ST.eli && ST.eli.typed), texts: ST.texts.slice(0, 6),
       crit: ST.eli ? ST.eli.crit : null, note: ST.eli ? ST.eli.teacher : '', conv: ST.eli ? ST.eli.conv.slice(0, 30).map(function (c) { return { who: c.who, t: String(c.t).slice(0, 300) }; }) : [] };
     var pend = store('el-exam-pending') || []; pend.push(res); store('el-exam-pending', pend.slice(-30));
     app.innerHTML = head('Your result', esc(CFG.title)) +
