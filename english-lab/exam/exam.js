@@ -25,14 +25,41 @@
   /* ---------- voz en inglés (voices.js escoge las voces naturales) ---------- */
   var S = window.speechSynthesis;
   function voicesEN() { return ((S && S.getVoices()) || []).filter(function (v) { return /^en[-_]us/i.test(v.lang); }); }
-  function speakOne(t, v, pitch) { return new Promise(function (res) { var u = new SpeechSynthesisUtterance(t); u.lang = 'en-US'; if (v) u.voice = v; u.rate = 0.92; u.pitch = pitch || 1; u.onend = u.onerror = function () { res(); }; S.speak(u); setTimeout(res, 15000); }); }
+  /* Voz robusta: espera las voces, respira después de cancel() (Chrome pierde el speak() inmediato),
+     y si la voz no arranca en 2,5 s (las voces "online" de Google a veces fallan sin avisar) reintenta con una voz instalada. */
+  var KEEPU = [];
+  function voicesReady() { return new Promise(function (res) { if (!S || S.getVoices().length) return res(); var t = setTimeout(res, 1500); try { S.addEventListener('voiceschanged', function h() { clearTimeout(t); S.removeEventListener('voiceschanged', h); res(); }); } catch (e) {} }); }
+  function localLike(v) {
+    var L = voicesEN().filter(function (x) { return x.localService; }); if (!L.length) return null;
+    var fem = v && /zira|aria|jenny|samantha|female|woman|susan|hazel|libby|sonia|ava|emma|michelle/i.test(v.name);
+    var mal = v && /david|mark|guy|male|daniel|george|ryan|christopher|eric|andrew|alex|fred/i.test(v.name);
+    return L.filter(function (x) { return fem ? /zira|aria|jenny|samantha|female|susan|hazel|libby|sonia|ava|emma|michelle/i.test(x.name) : mal ? /david|mark|guy|male|daniel|george|ryan|christopher|eric|andrew|alex|fred/i.test(x.name) : true; })[0] || L[0];
+  }
+  function speakOne(t, v, pitch) {
+    return voicesReady().then(function () { return new Promise(function (res) {
+      var fin = false, end = function () { if (!fin) { fin = true; res(); } };
+      function go(voice, attempt) {
+        var started = false, dead = false, u = new SpeechSynthesisUtterance(t); KEEPU.push(u); if (KEEPU.length > 12) KEEPU.shift();
+        u.lang = 'en-US'; if (voice) u.voice = voice; u.rate = 0.92; u.pitch = pitch || 1; u.volume = 1;
+        u.onstart = function () { started = true; };
+        u.onend = function () { if (!dead) end(); };
+        u.onerror = function () { if (dead) return; if (!started && attempt < 2) retry(); else end(); };
+        try { S.resume(); } catch (e) {}
+        S.speak(u);
+        var guard = setTimeout(function () { if (!started && !fin && attempt < 2) retry(); }, 2500);
+        function retry() { clearTimeout(guard); if (fin || dead) return; dead = true; try { S.cancel(); } catch (e) {} setTimeout(function () { go(attempt === 0 ? localLike(voice) : null, attempt + 1); }, 150); }
+        setTimeout(function () { if (!dead) end(); }, 20000);
+      }
+      setTimeout(function () { go(v, 0); }, 60);
+    }); });
+  }
   function speak(t) { if (!S) return Promise.resolve(); S.cancel(); var vs = voicesEN(); return speakOne(String(t), window.HV ? window.HV.forWho('narrator') : vs[0]); }
   /* Cada personaje con su voz: mujer o hombre según el nombre (voices.js), y un tono distinto para cada uno,
      así se distinguen aunque la computadora tenga pocas voces. Antes de cada línea se dice el nombre,
      para que el estudiante sepa quién habla (Javier, Luisa...). */
   var PITCH = [1, 1.25, 0.8, 1.12, 0.9, 1.35];
   function speakDialogue(lines) {
-    if (!S) return Promise.resolve(); S.cancel();
+    if (!S) return Promise.resolve(); try { S.cancel(); } catch (e) {}
     var vs = voicesEN(), who = {}, n = 0;
     lines.forEach(function (l) { if (!(l[0] in who)) who[l[0]] = n++; });
     var narr = window.HV ? window.HV.forWho('narrator') : vs[0], p = Promise.resolve(), last = null;
@@ -272,7 +299,8 @@
   function playBtn(label) { return '<button class="btn play" type="button" id="pl">🔊 ' + label + '</button>' + (ST.exam ? ' <small class="muted" id="plc">You can listen 2 times.</small>' : ''); }
   function bindPlay(fn) {
     var n = 0, b = $('#pl'); if (!b) return;
-    b.onclick = function () { if (ST.exam && n >= 2) return; n++; fn(); if (ST.exam && n >= 2) { b.disabled = true; $('#plc').textContent = 'No more listening.'; } };
+    /* la reproducción automática NO cuenta: el estudiante siempre tiene sus 2 veces con el botón */
+    b.onclick = function (e) { if (ST.exam && n >= 2) return; if (e && e.isTrusted) n++; fn(); if (ST.exam && n >= 2) { b.disabled = true; $('#plc').textContent = 'No more listening.'; } };
     setTimeout(function () { b.click(); }, 350);
   }
   var R = {
