@@ -49,26 +49,27 @@ function makeKid(kind, mats) {
   if (kind === 'eli') {
     const dress = new THREE.Mesh(new THREE.CylinderGeometry(.24, .5, .78, 28, 1, true), body); dress.position.y = .92; rig.add(dress);
     const hem = new THREE.Mesh(new THREE.TorusGeometry(.5, .012, 8, 48), bright); hem.rotation.x = Math.PI / 2; hem.position.y = .53; rig.add(hem);
-    const chest = sphere(.26, body); chest.scale.set(1, 1.05, .82); chest.position.y = 1.28; rig.add(chest);
+    const chest = sphere(.22, body); chest.scale.set(1, 1.05, .82); chest.position.y = 1.12; rig.add(chest);
     // flower dots on the dress
     for (let i = 0; i < 14; i++) { const a = i * 2.4, y = .62 + (i % 5) * .13, r = .5 - (y - .53) * .33; const d = sphere(.028, bright, 8); d.position.set(Math.cos(a) * r, y, Math.sin(a) * r); rig.add(d); }
   } else {
-    const shirt = capsule(.3, .34, body); shirt.position.y = 1.08; shirt.scale.z = .8; rig.add(shirt);
-    const collarL = new THREE.Mesh(new THREE.ConeGeometry(.08, .14, 3), bright); collarL.position.set(-.08, 1.42, .2); collarL.rotation.set(.3, 0, 2.6); rig.add(collarL);
+    const shirt = capsule(.27, .3, body); shirt.position.y = .98; shirt.scale.z = .8; rig.add(shirt);
+    const collarL = new THREE.Mesh(new THREE.ConeGeometry(.08, .14, 3), bright); collarL.position.set(-.08, 1.28, .19); collarL.rotation.set(.3, 0, 2.6); rig.add(collarL);
     const collarR = collarL.clone(); collarR.position.x = .08; collarR.rotation.z = -2.6; rig.add(collarR);
-    for (let i = 0; i < 3; i++) { const b = sphere(.02, bright, 8); b.position.set(0, 1.28 - i * .13, .245); rig.add(b); }
+    for (let i = 0; i < 3; i++) { const b = sphere(.02, bright, 8); b.position.set(0, 1.16 - i * .12, .225); rig.add(b); }
     const belt = new THREE.Mesh(new THREE.TorusGeometry(.27, .015, 8, 40), bright); belt.rotation.x = Math.PI / 2; belt.position.y = .72; rig.add(belt);
   }
   // arms (pivot at the shoulder)
   ['L', 'R'].forEach((side, i) => {
-    const s = i ? 1 : -1, piv = new THREE.Group(); piv.position.set(.31 * s, 1.36, 0); rig.add(piv);
+    const s = i ? 1 : -1, piv = new THREE.Group(); piv.position.set(.29 * s, 1.24, 0); rig.add(piv);
     const sleeve = sphere(.12, body, 14); sleeve.scale.set(1, .9, 1); piv.add(sleeve);
     const arm = capsule(.065, .36, body); arm.position.y = -.27; piv.add(arm);
     const hand = sphere(.08, bright, 12); hand.position.y = -.5; piv.add(hand);
     piv.rotation.z = .18 * s; parts['arm' + side] = piv;
   });
+  const neck = capsule(.07, .08, body); neck.position.y = 1.3; rig.add(neck);
   // head
-  const head = new THREE.Group(); head.position.y = 1.62; rig.add(head); parts.head = head;
+  const head = new THREE.Group(); head.position.y = 1.68; rig.add(head); parts.head = head;
   const skull = sphere(.44, body, 28); skull.scale.set(1, .96, .94); head.add(skull);
   [-1, 1].forEach(s => { const ear = sphere(.08, body, 10); ear.position.set(.43 * s, -.02, 0); head.add(ear); });
   // eyes
@@ -78,7 +79,7 @@ function makeKid(kind, mats) {
     const white = sphere(.095, soft, 16); white.scale.set(1, 1.15, .45); eg.add(white);
     const iris = sphere(.06, bright, 14); iris.scale.set(1, 1.15, .5); iris.position.z = .03; eg.add(iris);
     const shine = sphere(.02, glowMat(0xffffff), 8); shine.position.set(.025, .035, .065); eg.add(shine);
-    const brow = capsule(.012, .1, bright); brow.rotation.z = Math.PI / 2 + .15 * s; brow.position.set(0, .16, .02); eg.add(brow);
+    const brow = capsule(.012, .1, bright); brow.rotation.z = Math.PI / 2 - .18 * s; brow.position.set(0, .16, .02); eg.add(brow);
     parts.eyes.push(eg);
   });
   const nose = sphere(.03, bright, 8); nose.position.set(0, -.08, .42); head.add(nose);
@@ -154,7 +155,7 @@ function mount(el) {
     const kid = makeKid(k, mats), base = makeBase(col);
     const holder = new THREE.Group(); holder.position.x = x; holder.add(base.group);
     kid.group.position.y = .12; kid.group.scale.setScalar(.95); holder.add(kid.group);
-    const lab = label(k === 'eli' ? 'ELI' : 'JOE', k === 'eli' ? '#ff8ae0' : '#3fe7ff'); lab.position.y = 2.9; holder.add(lab);
+    const lab = label(k === 'eli' ? 'ELI' : 'JOE', k === 'eli' ? '#ff8ae0' : '#3fe7ff'); lab.position.y = 2.62; holder.add(lab);
     kid.group.rotation.y = -x * .16;
     scene.add(holder);
     kids[k] = Object.assign(kid, { holder, base, talking: false, mood: null, moodT: 0, spin: 0, blinkAt: 1 + Math.random() * 3, baseRot: kid.group.rotation.y, drag: 0 });
