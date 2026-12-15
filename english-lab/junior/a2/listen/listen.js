@@ -10,7 +10,7 @@ function vfor(name){
   if(!(name in who)){who[name]=wi++}
   var fem=FEM.test(name), pool=voices.filter(function(v){return fem?/female|samantha|zira|aria|jenny|google us english|karen|moira|tessa|victoria/i.test(v.name):/male|daniel|david|guy|alex|fred|google uk english male/i.test(v.name)});
   if(!pool.length)pool=voices;
-  return {v:pool.length?pool[who[name]%pool.length]:null, p:fem?1.15:0.9};
+  return {v:pool.length?pool[who[name]%pool.length]:null, p:1};
 }
 function clean(t){return t.replace(/^Q\d+\s*/,'').replace(/—/g,',')}
 function sayLines(list,i,done,hl){
