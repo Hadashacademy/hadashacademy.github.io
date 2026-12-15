@@ -195,7 +195,7 @@ async function checkout(){
     $('#again').onclick=()=>{cart=[];$('#till').style.display='none';cam.position.set(0,1.6,4.2);yaw=0;mission();$('#intro').style.display='flex';};};
   run();
 }
-$('#pay').onclick=checkout; window.__sm={get cart(){return cart},P,drawList,pick(x,y){mv.set(x/innerWidth*2-1,-(y/innerHeight)*2+1);scene.updateMatrixWorld();cam.updateMatrixWorld();ray.setFromCamera(mv,cam);return ray.intersectObjects(pickables.concat(walls)).slice(0,4).map(h=>[(h.object.userData.p||['wall'])[0],h.distance.toFixed(1),h.object.position.x.toFixed(1),h.object.position.z.toFixed(1)]);},cam};
+$('#pay').onclick=checkout; window.__sm={get cart(){return cart},P,drawList,find,pickables,walls,pick(x,y){mv.set(x/innerWidth*2-1,-(y/innerHeight)*2+1);scene.updateMatrixWorld();cam.updateMatrixWorld();ray.setFromCamera(mv,cam);return ray.intersectObjects(pickables.concat(walls)).slice(0,4).map(h=>[(h.object.userData.p||['wall'])[0],h.distance.toFixed(1),h.object.position.x.toFixed(1),h.object.position.z.toFixed(1)]);},cam};
 $('#start').onclick=()=>{$('#intro').style.display='none';speak('Welcome to Hadash Supermarket! Let’s go shopping!');setTimeout(()=>$('#help').style.display='none',9000);};
 mission();
 </script>
