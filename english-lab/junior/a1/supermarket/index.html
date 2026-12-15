@@ -91,7 +91,7 @@ function drawList(){
 /* ---- 3D store ---- */
 const cv=$('#c'), R=new THREE.WebGLRenderer({canvas:cv,antialias:true}); R.setPixelRatio(Math.min(devicePixelRatio,1.75));
 const scene=new THREE.Scene(); scene.background=new THREE.Color(0xeaf3ff); scene.fog=new THREE.Fog(0xeaf3ff,18,40);
-const cam=new THREE.PerspectiveCamera(70,1,.1,100); cam.position.set(0,1.6,6); let yaw=0,pitch=-.05;
+const cam=new THREE.PerspectiveCamera(70,1,.1,100); cam.position.set(0,1.6,4.2); let yaw=0,pitch=-.05;
 scene.add(new THREE.HemisphereLight(0xffffff,0xbfd4ff,1.6)); const sun=new THREE.DirectionalLight(0xffffff,1.1); sun.position.set(4,8,6); scene.add(sun);
 const box=(w,h,d,c,x,y,z)=>{const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),new THREE.MeshLambertMaterial({color:c}));m.position.set(x,y,z);scene.add(m);return m;};
 // floor (checker), walls, ceiling lights
@@ -114,7 +114,7 @@ AISLE.forEach((name,a)=>{
     const half=items.filter((_,i)=>i%2===side);
     half.forEach((p,i)=>{for(let lv=0;lv<3;lv++){ // repeat each product on several shelves along the aisle
       const z=-8.2+((i*3+lv)%9)*1.05, y=.62+lv*.62+.22;
-      const s=new THREE.Sprite(new THREE.SpriteMaterial({map:emojiTex(p[1])}));s.scale.set(.55,.55,.55);s.position.set(sx+(side?-.45:.45),y,z);s.userData.p=p;scene.add(s);pickables.push(s);
+      const s=new THREE.Sprite(new THREE.SpriteMaterial({map:emojiTex(p[1])}));s.scale.set(.72,.72,.72);s.position.set(sx+(side?-.45:.45),y,z);s.userData.p=p;scene.add(s);pickables.push(s);
       if(lv===0){const tag=new THREE.Sprite(new THREE.SpriteMaterial({map:label('$'+p[2],'#fff36b','#17233f',256,128,80)}));tag.scale.set(.35,.18,1);tag.position.set(sx+(side?-.52:.52),y-.33,z);scene.add(tag);}
     }});
   });
@@ -134,7 +134,7 @@ cv.addEventListener('pointerdown',e=>{drag=[e.clientX,e.clientY];moved=0;});
 addEventListener('pointermove',e=>{if(!drag)return;const dx=e.clientX-drag[0],dy=e.clientY-drag[1];moved+=Math.abs(dx)+Math.abs(dy);yaw-=dx*.005;pitch=Math.max(-.7,Math.min(.5,pitch-dy*.004));drag=[e.clientX,e.clientY];});
 addEventListener('pointerup',e=>{if(drag&&moved<8&&e.target===cv)tap(e);drag=null;});
 const ray=new THREE.Raycaster(),mv=new THREE.Vector2();let cur=null;
-function tap(e){mv.set(e.clientX/innerWidth*2-1,-(e.clientY/innerHeight)*2+1);ray.setFromCamera(mv,cam);const h=ray.intersectObjects(pickables)[0];if(!h||h.distance>7)return;
+function tap(e){mv.set(e.clientX/innerWidth*2-1,-(e.clientY/innerHeight)*2+1);ray.setFromCamera(mv,cam);const h=ray.intersectObjects(pickables)[0];if(!h||h.distance>14)return;
   if(h.object.userData.till)return checkout();show(h.object.userData.p);}
 function show(p){cur=p;$('#pe').textContent=p[1];$('#pn').textContent=p[0];$('#pp').textContent=`${AISLE[p[3]]} · $${p[2]}`;$('#pick').style.display='block';say(p);}
 const say=p=>speak(`${p[4]==='some'?p[0]:p[4]+' '+p[0]}. ${NUM[p[2]]} dollar${p[2]>1?'s':''}.`);
@@ -180,10 +180,10 @@ async function checkout(){
       <p>${okList?'✅ You bought everything on your list!':'📝 You forgot something on your list.'}<br>${inB?'✅ You stayed in your budget!':'💸 You spent too much money!'}<br>🗣️ Conversation with Joe: ${pts} / ${steps.length}</p><div class="stars">${'⭐'.repeat(st)}</div>
       <button class="btn green" id="again">🔁 Shop again</button>`;
     speak(st===3?'Excellent shopping! Three stars!':'Good job! Let’s shop again!');
-    $('#again').onclick=()=>{cart=[];$('#till').style.display='none';cam.position.set(0,1.6,6);yaw=0;mission();$('#intro').style.display='flex';};};
+    $('#again').onclick=()=>{cart=[];$('#till').style.display='none';cam.position.set(0,1.6,4.2);yaw=0;mission();$('#intro').style.display='flex';};};
   run();
 }
-$('#pay').onclick=checkout;
+$('#pay').onclick=checkout; window.__sm={get cart(){return cart},P,drawList};
 $('#start').onclick=()=>{$('#intro').style.display='none';speak('Welcome to Hadash Supermarket! Let’s go shopping!');setTimeout(()=>$('#help').style.display='none',9000);};
 mission();
 </script>
