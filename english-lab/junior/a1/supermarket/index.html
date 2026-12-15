@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+<title>Virtual Supermarket · Hadash Academy</title>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;700&family=Nunito:wght@600;800&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box}html,body{margin:0;height:100%;overflow:hidden;font-family:Nunito,system-ui,sans-serif;background:#0d1b3d;color:#17233f}
+#c{position:fixed;inset:0;display:block;touch-action:none}
+.top{position:fixed;left:10px;right:10px;top:10px;display:flex;gap:10px;align-items:flex-start;pointer-events:none;z-index:5}
+.panel{pointer-events:auto;background:rgba(255,255,255,.95);border-radius:16px;padding:10px 14px;box-shadow:0 6px 24px rgba(0,0,0,.25)}
+.list h3,.cart h3{margin:0 0 6px;font:700 17px Fredoka}
+.list li{list-style:none;margin:3px 0;font-weight:800}.list ul{margin:0;padding:0}.list li.ok{color:#1fae6b;text-decoration:line-through}
+.money{font:700 18px Fredoka;margin-left:auto}.money b{color:#1673e6}
+.cart{max-height:40vh;overflow:auto;min-width:170px}.cart div{display:flex;justify-content:space-between;gap:8px;font-weight:700;margin:2px 0}.cart button{border:0;background:#fde2dc;color:#c0392b;border-radius:8px;cursor:pointer;font-weight:800}
+.btn{border:0;border-radius:999px;padding:11px 20px;font:700 17px Fredoka;cursor:pointer;background:#1673e6;color:#fff;box-shadow:0 4px 0 rgba(0,0,0,.2)}
+.btn.green{background:#1fae6b}.btn.orange{background:#f26b00}.btn.ghost{background:#eef3ff;color:#1673e6}
+#pick{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);display:none;text-align:center;z-index:6;min-width:280px}
+#pick .em{font-size:64px;line-height:1}#pick h2{margin:2px 0;font:700 30px Fredoka}#pick p{margin:2px 0 10px;font-weight:800;color:#555}
+.pad{position:fixed;left:16px;bottom:16px;display:grid;grid-template-columns:repeat(3,56px);gap:6px;z-index:5}
+.pad button{width:56px;height:56px;border-radius:14px;border:0;background:rgba(255,255,255,.85);font-size:24px;touch-action:none}
+.go{position:fixed;right:16px;bottom:16px;z-index:5}
+.help{position:fixed;left:50%;top:12px;transform:translateX(-50%);color:#fff;font-weight:800;font-size:14px;opacity:.85;z-index:4;text-align:center;pointer-events:none;top:auto;bottom:90px}
+#intro,#till{position:fixed;inset:0;background:rgba(10,20,50,.75);display:flex;align-items:center;justify-content:center;z-index:10;padding:16px}
+#till{display:none}
+.card{background:#fff;border-radius:22px;padding:22px;max-width:560px;width:100%;text-align:center;box-shadow:0 10px 40px rgba(0,0,0,.4)}
+.card h1{font:700 30px Fredoka;margin:0 0 6px;color:#1673e6}
+.card .mis{background:#fff7e6;border-radius:14px;padding:10px;margin:10px 0;font-weight:800;font-size:18px}
+.joe{display:flex;gap:14px;align-items:center;text-align:left;margin-bottom:10px}.joe img{width:110px;height:140px;object-fit:cover;object-position:top;border-radius:16px;background:#0d2a5c;box-shadow:0 0 0 3px #3fd0ff,0 0 20px #3fd0ff}
+.say{background:#eef6ff;border-radius:14px;padding:12px;font-weight:800;font-size:19px;flex:1}
+.ans{display:flex;flex-direction:column;gap:8px;margin-top:10px}.ans button{border:2px solid #dfe7ff;background:#fff;border-radius:14px;padding:12px;font:700 18px Nunito;cursor:pointer}
+.ans button.ok{background:#dff7ea;border-color:#1fae6b}.ans button.no{background:#fde2dc;border-color:#e0533d}
+.stars{font-size:46px}.err{color:#c0392b;font-weight:800}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div class="top">
+  <div class="panel list"><h3>📝 Shopping list</h3><ul id="list"></ul></div>
+  <div class="panel cart"><h3>🛒 My cart</h3><div id="cart"><i>Empty</i></div></div>
+  <div class="panel money">💵 Budget: <b id="bud">$10</b><br><small>Spent: <b id="sp">$0</b></small></div>
+</div>
+<div class="help" id="help">Walk with the arrows ⬆⬇⬅➡ · drag to look around · tap a product</div>
+<div class="panel" id="pick"><div class="em" id="pe"></div><h2 id="pn"></h2><p id="pp"></p>
+  <button class="btn ghost" id="psay">🔊 Listen</button> <button class="btn green" id="padd">🛒 Add to cart</button> <button class="btn ghost" id="px">✖</button></div>
+<div class="pad"><span></span><button data-k="f">⬆</button><span></span><button data-k="l">⬅</button><button data-k="b">⬇</button><button data-k="r">➡</button></div>
+<div class="go"><button class="btn orange" id="pay">💳 Go to the checkout</button></div>
+
+<div id="intro"><div class="card">
+  <h1>🛒 Hadash Supermarket</h1>
+  <p><b>Welcome!</b> Find everything on your shopping list. Don’t spend more than your budget!</p>
+  <div class="mis" id="mis"></div>
+  <p>Aisles: 🍎 Fruit &amp; Vegetables · 🥛 Dairy · 🍞 Bakery<br>At the checkout, <b>Joe</b> is the cashier. Answer him in English!</p>
+  <button class="btn green" id="start">▶ Let’s go shopping!</button>
+</div></div>
+<div id="till"><div class="card" id="tc"></div></div>
+
+<script type="module">
+import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
+const $ = q => document.querySelector(q);
+const P = [ // name, emoji, price, aisle, article
+ ['apple','🍎',1,0,'an'],['banana','🍌',1,0,'a'],['orange','🍊',1,0,'an'],['grapes','🍇',3,0,'some'],['carrot','🥕',1,0,'a'],['tomato','🍅',1,0,'a'],['broccoli','🥦',2,0,'some'],['potato','🥔',1,0,'a'],['strawberries','🍓',3,0,'some'],['lemon','🍋',1,0,'a'],
+ ['milk','🥛',2,1,'some'],['cheese','🧀',3,1,'some'],['eggs','🥚',2,1,'some'],['butter','🧈',2,1,'some'],['ice cream','🍨',4,1,'some'],['water','💧',1,1,'some'],
+ ['bread','🍞',2,2,'some'],['croissant','🥐',1,2,'a'],['cookies','🍪',2,2,'some'],['cupcake','🧁',2,2,'a'],['bagel','🥯',1,2,'a'],['cake','🎂',5,2,'a'],['pancakes','🥞',3,2,'some'],['pretzel','🥨',1,2,'a']];
+const AISLE = ['Fruit & Vegetables','Dairy','Bakery'], COL = [0x2fbf71,0x3fa0ff,0xf2a33a];
+const NUM = ['zero','one','two','three','four','five','six','seven','eight','nine','ten','eleven','twelve','thirteen','fourteen','fifteen'];
+const plural = n => /s$|ice cream|water|milk|cheese|butter|bread|broccoli|grapes/.test(n) ? n : n.replace(/(o)$/, '$1es').replace(/([^s])$/,'$1s');
+let BUDGET = 10, cart = [], need = [];
+
+/* ---- voice ---- */
+const S = window.speechSynthesis;
+function voice(male){const vs=(S&&S.getVoices()||[]).filter(v=>/^en[-_]US/i.test(v.lang));return (male?vs.find(v=>/guy|david|male|mark|andrew|christopher|eric/i.test(v.name)):vs.find(v=>/jenny|aria|zira|samantha|female|ava/i.test(v.name)))||vs[0]||null;}
+function speak(t,male){return new Promise(res=>{if(!S)return res();try{S.cancel()}catch(e){}const u=new SpeechSynthesisUtterance(t);u.lang='en-US';u.rate=.88;const v=voice(male);if(v)u.voice=v;if(male)u.pitch=1.1;u.onend=u.onerror=()=>res();setTimeout(()=>S.speak(u),60);setTimeout(res,9000);});}
+
+/* ---- mission ---- */
+function mission(){
+  const pool=[...P].sort(()=>Math.random()-.5); need=[]; let cost=0;
+  for(const p of pool){ if(need.length>=4)break; if(need.some(n=>n.p[3]===p[3])&&need.length<3)continue; const q=p[2]<=1&&Math.random()<.5?2:1; if(cost+p[2]*q>BUDGET-1)continue; need.push({p,q}); cost+=p[2]*q; }
+  $('#mis').innerHTML='Buy: '+need.map(n=>n.q>1?`${NUM[n.q]} ${plural(n.p[0])} ${n.p[1]}`:`${n.p[4]} ${n.p[0]} ${n.p[1]}`).join(', ')+`<br>Budget: <b>$${BUDGET}</b>`;
+  drawList();
+}
+function have(name){return cart.filter(c=>c[0]===name).length;}
+function drawList(){
+  $('#list').innerHTML=need.map(n=>`<li class="${have(n.p[0])>=n.q?'ok':''}">${n.p[1]} ${n.q} ${n.q>1?plural(n.p[0]):n.p[0]}</li>`).join('');
+  const sp=cart.reduce((a,c)=>a+c[2],0); $('#sp').textContent='$'+sp; $('#sp').style.color=sp>BUDGET?'#c0392b':'';
+  $('#cart').innerHTML=cart.length?cart.map((c,i)=>`<div><span>${c[1]} ${c[0]}</span><span>$${c[2]} <button data-i="${i}">✖</button></span></div>`).join(''):'<i>Empty</i>';
+  document.querySelectorAll('#cart [data-i]').forEach(b=>b.onclick=()=>{cart.splice(+b.dataset.i,1);drawList();});
+}
+
+/* ---- 3D store ---- */
+const cv=$('#c'), R=new THREE.WebGLRenderer({canvas:cv,antialias:true}); R.setPixelRatio(Math.min(devicePixelRatio,1.75));
+const scene=new THREE.Scene(); scene.background=new THREE.Color(0xeaf3ff); scene.fog=new THREE.Fog(0xeaf3ff,18,40);
+const cam=new THREE.PerspectiveCamera(70,1,.1,100); cam.position.set(0,1.6,6); let yaw=0,pitch=-.05;
+scene.add(new THREE.HemisphereLight(0xffffff,0xbfd4ff,1.6)); const sun=new THREE.DirectionalLight(0xffffff,1.1); sun.position.set(4,8,6); scene.add(sun);
+const box=(w,h,d,c,x,y,z)=>{const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),new THREE.MeshLambertMaterial({color:c}));m.position.set(x,y,z);scene.add(m);return m;};
+// floor (checker), walls, ceiling lights
+const fc=document.createElement('canvas');fc.width=fc.height=128;const fx=fc.getContext('2d');for(let i=0;i<4;i++)for(let j=0;j<4;j++){fx.fillStyle=(i+j)%2?'#f4f6fb':'#dfe6f2';fx.fillRect(i*32,j*32,32,32);}
+const ft=new THREE.CanvasTexture(fc);ft.wrapS=ft.wrapT=THREE.RepeatWrapping;ft.repeat.set(14,14);ft.colorSpace=THREE.SRGBColorSpace;
+const floor=new THREE.Mesh(new THREE.PlaneGeometry(28,28),new THREE.MeshLambertMaterial({map:ft}));floor.rotation.x=-Math.PI/2;scene.add(floor);
+box(28,5,.3,0xfff4dc,0,2.5,-13);box(.3,5,28,0xfff4dc,-13,2.5,0);box(.3,5,28,0xfff4dc,13,2.5,0);box(28,5,.3,0xfff4dc,0,2.5,13);
+for(let x=-8;x<=8;x+=4)for(let z=-10;z<=6;z+=4)box(2.4,.08,.4,0xffffff,x,4.95,z);
+function label(text,bg,fg,w=512,h=128,font=64){const c=document.createElement('canvas');c.width=w;c.height=h;const x=c.getContext('2d');x.fillStyle=bg;x.beginPath();x.roundRect(4,4,w-8,h-8,28);x.fill();x.fillStyle=fg;x.font=`700 ${font}px Fredoka, Nunito, sans-serif`;x.textAlign='center';x.textBaseline='middle';x.fillText(text,w/2,h/2+4);const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;return t;}
+function emojiTex(e){const c=document.createElement('canvas');c.width=c.height=128;const x=c.getContext('2d');x.font='100px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif';x.textAlign='center';x.textBaseline='middle';x.fillText(e,64,70);const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;return t;}
+const pickables=[];
+// 3 aisles: shelves along z, at x = -6, 0, 6 ; each aisle has two shelf units facing the walkway
+const AX=[-7,0,7];
+AISLE.forEach((name,a)=>{
+  const x=AX[a], items=P.filter(p=>p[3]===a);
+  const sign=new THREE.Mesh(new THREE.PlaneGeometry(3.6,.9),new THREE.MeshBasicMaterial({map:label(['🍎 ','🥛 ','🍞 '][a]+name,'#'+COL[a].toString(16).padStart(6,'0'),'#fff',768,192,78),transparent:true}));sign.position.set(x,3.8,1.2);scene.add(sign);
+  [-1.6,1.6].forEach((dx,side)=>{
+    const sx=x+dx; box(.7,2.6,10,0xffffff,sx,1.3,-4); // unit
+    for(let lv=0;lv<4;lv++)box(.9,.06,10,COL[a],sx+(side?-.1:.1),.35+lv*.62,-4);
+    const half=items.filter((_,i)=>i%2===side);
+    half.forEach((p,i)=>{for(let lv=0;lv<3;lv++){ // repeat each product on several shelves along the aisle
+      const z=-8.2+((i*3+lv)%9)*1.05, y=.62+lv*.62+.22;
+      const s=new THREE.Sprite(new THREE.SpriteMaterial({map:emojiTex(p[1])}));s.scale.set(.55,.55,.55);s.position.set(sx+(side?-.45:.45),y,z);s.userData.p=p;scene.add(s);pickables.push(s);
+      if(lv===0){const tag=new THREE.Sprite(new THREE.SpriteMaterial({map:label('$'+p[2],'#fff36b','#17233f',256,128,80)}));tag.scale.set(.35,.18,1);tag.position.set(sx+(side?-.52:.52),y-.33,z);scene.add(tag);}
+    }});
+  });
+});
+// checkout counter with Joe
+box(4,1,1.2,0x37474f,0,.5,8.6);box(4.1,.08,1.3,0xb0bec5,0,1.02,8.6);
+const jt=new THREE.TextureLoader().load('../../../../eli/joe_robot.jpg?v=1');jt.colorSpace=THREE.SRGBColorSpace;
+const joe=new THREE.Sprite(new THREE.SpriteMaterial({map:jt}));joe.scale.set(1.3,1.7,1);joe.position.set(0,1.85,9.5);scene.add(joe);
+const cs=new THREE.Mesh(new THREE.PlaneGeometry(2.6,.6),new THREE.MeshBasicMaterial({map:label('💳 CHECKOUT','#f26b00','#fff',640,150,80),transparent:true}));cs.position.set(0,2.9,9.4);cs.rotation.y=Math.PI;scene.add(cs);
+joe.userData.till=true;pickables.push(joe);
+
+/* ---- controls ---- */
+const keys={};addEventListener('keydown',e=>{keys[e.key]=1;if(e.key.startsWith('Arrow'))e.preventDefault();});addEventListener('keyup',e=>keys[e.key]=0);
+document.querySelectorAll('.pad button').forEach(b=>{const k=b.dataset.k;b.onpointerdown=e=>{e.preventDefault();keys[k]=1};b.onpointerup=b.onpointerleave=()=>keys[k]=0;});
+let drag=null,moved=0;
+cv.addEventListener('pointerdown',e=>{drag=[e.clientX,e.clientY];moved=0;});
+addEventListener('pointermove',e=>{if(!drag)return;const dx=e.clientX-drag[0],dy=e.clientY-drag[1];moved+=Math.abs(dx)+Math.abs(dy);yaw-=dx*.005;pitch=Math.max(-.7,Math.min(.5,pitch-dy*.004));drag=[e.clientX,e.clientY];});
+addEventListener('pointerup',e=>{if(drag&&moved<8&&e.target===cv)tap(e);drag=null;});
+const ray=new THREE.Raycaster(),mv=new THREE.Vector2();let cur=null;
+function tap(e){mv.set(e.clientX/innerWidth*2-1,-(e.clientY/innerHeight)*2+1);ray.setFromCamera(mv,cam);const h=ray.intersectObjects(pickables)[0];if(!h||h.distance>7)return;
+  if(h.object.userData.till)return checkout();show(h.object.userData.p);}
+function show(p){cur=p;$('#pe').textContent=p[1];$('#pn').textContent=p[0];$('#pp').textContent=`${AISLE[p[3]]} · $${p[2]}`;$('#pick').style.display='block';say(p);}
+const say=p=>speak(`${p[4]==='some'?p[0]:p[4]+' '+p[0]}. ${NUM[p[2]]} dollar${p[2]>1?'s':''}.`);
+$('#psay').onclick=()=>say(cur);$('#px').onclick=()=>$('#pick').style.display='none';
+$('#padd').onclick=()=>{cart.push(cur);drawList();$('#pick').style.display='none';const n=need.find(n=>n.p[0]===cur[0]);speak(n?(have(cur[0])>=n.q?'Great! You have all the '+(n.q>1?plural(cur[0]):cur[0])+'.':'Good! One more.'):cur[0]+' is not on your list. That’s OK!');};
+function step(dt){const sp=3.2*dt,f=(keys.ArrowUp||keys.w||keys.f?1:0)-(keys.ArrowDown||keys.s||keys.b?1:0),t=(keys.ArrowLeft||keys.a||keys.l?1:0)-(keys.ArrowRight||keys.d||keys.r?1:0);
+  yaw+=t*1.8*dt;const nx=cam.position.x-Math.sin(yaw)*f*sp,nz=cam.position.z-Math.cos(yaw)*f*sp;
+  const blocked=(x,z)=>Math.abs(x)>12.3||z<-12.3||z>12.3||(z>-9.3&&z<1.3&&AX.some(ax=>[-1.6,1.6].some(dx=>Math.abs(x-(ax+dx))<.75)))||(Math.abs(x)<2.4&&z>7.7&&z<9.6);
+  if(!blocked(nx,cam.position.z))cam.position.x=nx;if(!blocked(cam.position.x,nz))cam.position.z=nz;
+  cam.rotation.set(pitch,yaw,0,'YXZ');}
+function size(){R.setSize(innerWidth,innerHeight,false);cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix();}addEventListener('resize',size);size();
+let last=performance.now();R.setAnimationLoop(t=>{const dt=Math.min(.05,(t-last)/1000);last=t;step(dt);joe.position.y=1.85+Math.sin(t/600)*.04;R.render(scene,cam);});
+
+/* ---- checkout with Joe ---- */
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+function listen(){return new Promise(res=>{if(!SR)return res('');const r=new SR();r.lang='en-US';r.maxAlternatives=3;let got='';r.onresult=e=>{got=e.results[0][0].transcript};r.onend=()=>res(got);r.onerror=()=>res('');r.start();setTimeout(()=>{try{r.stop()}catch(e){}},6000);});}
+const norm=s=>s.toLowerCase().replace(/[^a-z0-9 ]/g,'').trim();
+async function checkout(){
+  if(!cart.length){speak('Your cart is empty. Find the things on your list first!');return;}
+  const total=cart.reduce((a,c)=>a+c[2],0),done=need.filter(n=>have(n.p[0])>=n.q).length;
+  const steps=[
+    {q:'Hello! Welcome to Hadash Supermarket. Did you find everything?',a:[done===need.length?'Yes, I did. Thank you!':'No, I didn’t find everything.','Goodbye!','I am ten years old.'],ok:0},
+    {q:`You have ${cart.length} item${cart.length>1?'s':''}. Your total is ${NUM[total]||total} dollars. How much is it?`,a:[`It's ${total} dollars.`,`It's ${total+2} dollars.`,`It's ${Math.max(1,total-1)} dollars.`].sort(()=>Math.random()-.5),ok:-1,right:`It's ${total} dollars.`},
+    {q:'Do you need a bag?',a:['Yes, please.','No, thank you.','Blue.'],ok:[0,1]},
+    {q:'How would you like to pay, cash or card?',a:['Cash, please.','By card, please.','I like apples.'],ok:[0,1]},
+    {q:'Here is your receipt. Thank you! Have a nice day!',a:['Thank you! You too!','Yes, I am.','Under the table.'],ok:0}];
+  let pts=0,i=0;$('#till').style.display='flex';
+  const run=async()=>{
+    if(i>=steps.length)return end();
+    const s=steps[i],good=k=>s.ok===-1?s.a[k]===s.right:Array.isArray(s.ok)?s.ok.includes(k):k===s.ok;
+    $('#tc').innerHTML=`<div class="joe"><img src="../../../../eli/joe_robot.jpg?v=1" alt="Joe"><div class="say">🧑 <b>Joe:</b> ${s.q} <button class="btn ghost" id="rep" style="padding:4px 10px;font-size:14px">🔊</button></div></div>
+      <p><b>Answer Joe:</b> tap or ${SR?'<button class="btn" id="mic" style="padding:6px 14px;font-size:15px">🎤 say it</button>':'tap your answer'}</p><div class="ans">${s.a.map((t,k)=>`<button data-k="${k}">${t}</button>`).join('')}</div><p class="err" id="fb"></p>`;
+    $('#rep').onclick=()=>speak(s.q,true);speak(s.q,true);
+    let answered=false;const choose=async k=>{if(answered)return;answered=true;const b=document.querySelector(`.ans [data-k="${k}"]`),g=good(k);b.classList.add(g?'ok':'no');
+      if(g){pts++;await speak(s.a[k]);}else{const rk=s.a.findIndex((_,q)=>good(q));document.querySelector(`.ans [data-k="${rk}"]`).classList.add('ok');$('#fb').textContent='Good try! The answer is: '+s.a[rk];await speak('We say: '+s.a[rk]);}
+      i++;setTimeout(run,700);};
+    document.querySelectorAll('.ans button').forEach(b=>b.onclick=()=>choose(+b.dataset.k));
+    if(SR)$('#mic').onclick=async()=>{$('#mic').textContent='👂 listening…';const t=norm(await listen());$('#mic').textContent='🎤 say it';if(!t){$('#fb').textContent='I didn’t hear you. Try again or tap.';return;}
+      const sc=s.a.map(a=>{const w=norm(a).split(' ');return w.filter(x=>t.includes(x)).length/w.length;});const k=sc.indexOf(Math.max(...sc));$('#fb').textContent='You said: “'+t+'”';choose(k);};
+  };
+  const end=()=>{const okList=done===need.length,inB=total<=BUDGET,st=Math.max(1,(okList?1:0)+(inB?1:0)+(pts>=4?1:0));
+    $('#tc').innerHTML=`<h1>🧾 Receipt</h1>${cart.map(c=>`<div style="display:flex;justify-content:space-between;font-weight:800"><span>${c[1]} ${c[0]}</span><span>$${c[2]}</span></div>`).join('')}<hr><p style="font:700 22px Fredoka">Total: $${total} · Budget: $${BUDGET}</p>
+      <p>${okList?'✅ You bought everything on your list!':'📝 You forgot something on your list.'}<br>${inB?'✅ You stayed in your budget!':'💸 You spent too much money!'}<br>🗣️ Conversation with Joe: ${pts} / ${steps.length}</p><div class="stars">${'⭐'.repeat(st)}</div>
+      <button class="btn green" id="again">🔁 Shop again</button>`;
+    speak(st===3?'Excellent shopping! Three stars!':'Good job! Let’s shop again!');
+    $('#again').onclick=()=>{cart=[];$('#till').style.display='none';cam.position.set(0,1.6,6);yaw=0;mission();$('#intro').style.display='flex';};};
+  run();
+}
+$('#pay').onclick=checkout;
+$('#start').onclick=()=>{$('#intro').style.display='none';speak('Welcome to Hadash Supermarket! Let’s go shopping!');setTimeout(()=>$('#help').style.display='none',9000);};
+mission();
+</script>
+</body>
+</html>
