@@ -35,8 +35,54 @@ const glowMat = (c, o = 1) => new THREE.MeshBasicMaterial({ color: c, transparen
 function sphere(r, mat, seg = 18) { return new THREE.Mesh(new THREE.SphereGeometry(r, seg, Math.round(seg * .75)), mat); }
 function capsule(r, len, mat) { return new THREE.Mesh(new THREE.CapsuleGeometry(r, len, 6, 14), mat); }
 
+
+/* ---------- human face from the book cover, drawn on a canvas (blinks and talks) ---------- */
+const FACE = {
+  eli: { img: 'eli.webp', crop: [0, 110, 400, 540], eyes: [[12.1, 60.3, 10.3, 8.8], [31.0, 66.2, 12.1, 8.8]], mouth: [19, 75, 13.8, 6.6] },
+  joe: { img: 'joe.webp', crop: [120, 90, 420, 560], eyes: [[42.2, 54.1, 13.8, 9.1], [64.1, 57.6, 11.7, 7.9]], mouth: [47.4, 68.8, 16.4, 7.1] }
+};
+function faceCanvas(key, base) {
+  const f = FACE[key], [cx, cy, cw, ch] = f.crop, c = document.createElement('canvas'); c.width = 400; c.height = Math.round(400 * ch / cw);
+  const x = c.getContext('2d'), img = new Image(); img.src = base + f.img;
+  const S = c.width / cw, box = b => [(b[0] * 5.8 - cx) * S, (b[1] * 6.8 - cy) * S, b[2] * 5.8 * S, b[3] * 6.8 * S];
+  let skin = '#e9a172', ready = false;
+  const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
+  img.onload = () => {
+    x.drawImage(img, cx, cy, cw, ch, 0, 0, c.width, c.height);
+    const e = box(f.eyes[0]), d = x.getImageData(Math.max(0, e[0] + e[2] / 2), Math.max(0, e[1] - e[3] * .9), 1, 1).data; skin = `rgb(${d[0]},${d[1]},${d[2]})`;
+    ready = true; draw(false, 0);
+  };
+  function draw(blink, open) {
+    if (!ready) return;
+    x.globalCompositeOperation = 'source-over'; x.clearRect(0, 0, c.width, c.height);
+    x.drawImage(img, cx, cy, cw, ch, 0, 0, c.width, c.height);
+    if (blink) f.eyes.forEach(b => { const [ex, ey, ew, eh] = box(b); x.fillStyle = skin; x.beginPath(); x.ellipse(ex + ew / 2, ey + eh / 2, ew * .62, eh * .72, 0, 0, 7); x.fill();
+      x.strokeStyle = 'rgba(70,35,20,.85)'; x.lineWidth = 3; x.beginPath(); x.ellipse(ex + ew / 2, ey + eh * .62, ew * .5, eh * .22, 0, .15, 3); x.stroke(); });
+    if (open > .05) { const [mx, my, mw, mh] = box(f.mouth); x.fillStyle = '#5a1f1c'; x.beginPath(); x.ellipse(mx + mw / 2, my + mh * .55, mw * .42, mh * (.25 + open * .75), 0, 0, 7); x.fill();
+      x.fillStyle = '#e06a6a'; x.beginPath(); x.ellipse(mx + mw / 2, my + mh * (.55 + .35 * open), mw * .25, mh * .3 * open, 0, 0, 7); x.fill(); }
+    // soft oval edge: the face fades into the hologram
+    x.globalCompositeOperation = 'destination-in';
+    const g = x.createRadialGradient(c.width / 2, c.height * .5, c.width * .3, c.width / 2, c.height * .5, c.width * .52);
+    g.addColorStop(0, 'rgba(0,0,0,1)'); g.addColorStop(1, 'rgba(0,0,0,0)');
+    x.save(); x.scale(1, c.height / c.width); x.fillStyle = g; x.fillRect(0, 0, c.width, c.width); x.restore();
+    tex.needsUpdate = true;
+  }
+  return { tex, draw };
+}
+const FACE_FS = `
+uniform sampler2D uMap; uniform vec3 uColor; uniform float uTime; uniform float uPower;
+varying vec2 vUv; varying vec3 vW;
+void main(){
+  vec4 t = texture2D(uMap, vUv);
+  float scan = smoothstep(.4,.5,fract(vW.y*38.0 - uTime*1.6)) * .10;
+  float flick = .95 + .05*sin(uTime*37.0 + vW.y*3.0);
+  vec3 col = mix(t.rgb, uColor, .16) + uColor*scan;
+  gl_FragColor = vec4(col * uPower * flick, t.a * (.93 - scan));
+}`;
+const FACE_VS = `varying vec2 vUv; varying vec3 vW; void main(){ vUv = uv; vec4 w = modelMatrix*vec4(position,1.0); vW = w.xyz; gl_Position = projectionMatrix*viewMatrix*w; }`;
+
 /* ---------- one avatar ---------- */
-function makeKid(kind, mats) {
+function makeKid(kind, mats, face) {
   const { body, hair, bright, soft } = mats;
   const g = new THREE.Group(), rig = new THREE.Group(); g.add(rig);
   const parts = {};
@@ -71,36 +117,26 @@ function makeKid(kind, mats) {
   // head
   const head = new THREE.Group(); head.position.y = 1.68; rig.add(head); parts.head = head;
   const skull = sphere(.44, body, 28); skull.scale.set(1, .96, .94); head.add(skull);
-  [-1, 1].forEach(s => { const ear = sphere(.08, body, 10); ear.position.set(.43 * s, -.02, 0); head.add(ear); });
-  // eyes
-  parts.eyes = [];
-  [-1, 1].forEach(s => {
-    const eg = new THREE.Group(); eg.position.set(.155 * s, .02, .38); head.add(eg);
-    const white = sphere(.095, soft, 16); white.scale.set(1, 1.15, .45); eg.add(white);
-    const iris = sphere(.06, bright, 14); iris.scale.set(1, 1.15, .5); iris.position.z = .03; eg.add(iris);
-    const shine = sphere(.02, glowMat(0xffffff), 8); shine.position.set(.025, .035, .065); eg.add(shine);
-    const brow = capsule(.012, .1, bright); brow.rotation.z = Math.PI / 2 - .18 * s; brow.position.set(0, .16, .02); eg.add(brow);
-    parts.eyes.push(eg);
-  });
-  const nose = sphere(.03, bright, 8); nose.position.set(0, -.08, .42); head.add(nose);
-  [-1, 1].forEach(s => { const ch = sphere(.07, glowMat(kind === 'eli' ? 0xff7ad9 : 0x7ad7ff, .35), 10); ch.scale.set(1, .6, .3); ch.position.set(.25 * s, -.1, .33); head.add(ch); });
-  // mouth: smile arc + open mouth
-  const smile = new THREE.Mesh(new THREE.TorusGeometry(.085, .014, 8, 24, Math.PI), bright); smile.rotation.z = Math.PI; smile.position.set(0, -.17, .39); head.add(smile);
-  const mouth = sphere(.075, bright, 14); mouth.scale.set(1, .15, .4); mouth.position.set(0, -.19, .39); mouth.visible = false; head.add(mouth);
-  parts.smile = smile; parts.mouth = mouth;
+
+  // the real face from the book, on the front of the head
+  const fmat = new THREE.ShaderMaterial({ vertexShader: FACE_VS, fragmentShader: FACE_FS, transparent: true, depthWrite: false,
+    uniforms: { uMap: { value: face.tex }, uColor: { value: new THREE.Color(kind === 'eli' ? 0xff8ae0 : 0x3fe7ff) }, uTime: { value: 0 }, uPower: { value: 1 } } });
+  const L = 2.5, fm = new THREE.Mesh(new THREE.SphereGeometry(.47, 48, 36, Math.PI / 2 - L / 2, L, .05 * Math.PI, .9 * Math.PI), fmat);
+  fm.scale.set(1.12, 1.22, 1); fm.position.set(0, .02, .02); fm.renderOrder = 5; head.add(fm);
+  parts.face = face; parts.fmat = fmat; parts.eyes = [];
   // hair: curly clusters on the upper half of the head
   const H = new THREE.Group(); head.add(H);
   const n = kind === 'eli' ? 80 : 60, rr = kind === 'eli' ? .47 : .45;
   for (let i = 0; i < n; i++) {
     const y = 1 - (i / (n - 1)) * (kind === 'eli' ? 1.35 : .95), rad = Math.sqrt(Math.max(0, 1 - y * y)), th = i * 2.399963;
     const x = Math.cos(th) * rad, z = Math.sin(th) * rad;
-    if (kind === 'joe' ? (y < .38 && z > -.35) : (z > .05 && y < .5)) continue;   // keep the face free
+    if (z > -.15) continue;                                  // front hair comes with the face picture
     const c = sphere(kind === 'eli' ? .1 + (i % 3) * .012 : .08 + (i % 3) * .01, hair, 10);
     c.position.set(x * rr, y * rr + .05, z * rr * .95 - .02); H.add(c);
   }
   if (kind === 'eli') {                                       // ponytail with a scrunchie
-    const tie = new THREE.Mesh(new THREE.TorusGeometry(.09, .035, 8, 20), glowMat(0xff5fb8, .95)); tie.position.set(0, .52, -.1); tie.rotation.x = 1.2; H.add(tie);
-    for (let i = 0; i < 18; i++) { const c = sphere(.09, hair, 10); const a = i * 2.4, r = .12 + (i % 4) * .04; c.position.set(Math.cos(a) * r, .62 + (i % 6) * .06, -.14 + Math.sin(a) * r * .8); H.add(c); }
+    
+    for (let i = 0; i < 14; i++) { const c = sphere(.09, hair, 10); const a = i * 2.4, r = .1 + (i % 4) * .035; c.position.set(Math.cos(a) * r, .5 + (i % 6) * .05, -.3 + Math.sin(a) * r * .6); H.add(c); }
     parts.pony = H;
   }
   return { group: g, rig, parts, mats };
@@ -138,7 +174,8 @@ function label(text, color) {
   s.scale.set(.9, .225, 1); return s;
 }
 
-function mount(el) {
+function mount(el, base) {
+  base = base || new URL('.', import.meta.url).href;
   const W = () => el.clientWidth || 600, Hh = () => el.clientHeight || 360;
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
   renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1)); renderer.setSize(W(), Hh());
@@ -152,13 +189,13 @@ function mount(el) {
   [['eli', -1.25], ['joe', 1.25]].forEach(([k, x]) => {
     const col = C[k];
     const mats = { body: holoMat(col, .16), hair: holoMat(k === 'eli' ? 0xd94fc0 : 0x1fa8c8, .04, .45), bright: glowMat(0xf2fdff, .75), soft: glowMat(col, .4) };
-    const kid = makeKid(k, mats), base = makeBase(col);
-    const holder = new THREE.Group(); holder.position.x = x; holder.add(base.group);
+    const kid = makeKid(k, mats, faceCanvas(k, base)), pedestal = makeBase(col);
+    const holder = new THREE.Group(); holder.position.x = x; holder.add(pedestal.group);
     kid.group.position.y = .12; kid.group.scale.setScalar(.95); holder.add(kid.group);
     const lab = label(k === 'eli' ? 'ELI' : 'JOE', k === 'eli' ? '#ff8ae0' : '#3fe7ff'); lab.position.y = 2.62; holder.add(lab);
     kid.group.rotation.y = -x * .16;
     scene.add(holder);
-    kids[k] = Object.assign(kid, { holder, base, talking: false, mood: null, moodT: 0, spin: 0, blinkAt: 1 + Math.random() * 3, baseRot: kid.group.rotation.y, drag: 0 });
+    kids[k] = Object.assign(kid, { holder, base: pedestal, talking: false, mood: null, moodT: 0, spin: 0, blinkAt: 1 + Math.random() * 3, baseRot: kid.group.rotation.y, drag: 0 });
   });
 
   /* drag to turn · tap to spin */
@@ -197,12 +234,12 @@ function mount(el) {
       // head
       P.head.rotation.z = Math.sin(t * .9 + ph) * .05 + (k.mood === 'think' ? .22 : 0);
       P.head.rotation.x = k.talking ? Math.sin(t * 7) * .04 : (k.mood === 'think' ? -.12 : 0);
-      // blink
-      k.blinkAt -= dt; const bl = k.blinkAt < 0 && k.blinkAt > -.13 ? .12 : 1; if (k.blinkAt < -.13) k.blinkAt = 2 + Math.random() * 3.5;
-      P.eyes.forEach(e => { e.scale.y = bl; e.children[1].position.y = k.mood === 'think' ? .04 : 0; });
-      // mouth
-      P.mouth.visible = k.talking || k.mood === 'happy' || k.mood === 'cheer'; P.smile.visible = !P.mouth.visible;
-      P.mouth.scale.y = k.talking ? .25 + Math.abs(Math.sin(t * 15 + Math.sin(t * 7))) * .75 : .55;
+      // blink + talk, painted on the face picture
+      k.blinkAt -= dt; const blink = k.blinkAt < 0 && k.blinkAt > -.14; if (k.blinkAt < -.14) k.blinkAt = 2 + Math.random() * 3.5;
+      const open = k.talking ? Math.abs(Math.sin(t * 13 + Math.sin(t * 6))) : (k.mood === 'happy' || k.mood === 'cheer' ? .55 : 0);
+      const sig = (blink ? 1 : 0) + Math.round(open * 6) * 2;
+      if (sig !== k.faceSig) { k.faceSig = sig; P.face.draw(blink, Math.round(open * 6) / 6); }
+      P.fmat.uniforms.uTime.value = t; P.fmat.uniforms.uPower.value = k.mats.body.uniforms.uPower.value > .5 ? 1 : .55;
       // arms + moods
       k.moodT += dt; let aL = -.18, aR = .18, jump = 0;
       if (k.mood === 'wave') { aR = 2.6 + Math.sin(k.moodT * 12) * .35; if (k.moodT > 1.6) k.mood = null; }
