@@ -50,13 +50,13 @@
   <button class="btn ghost" id="psay">🔊 Listen</button> <button class="btn green" id="padd">🛒 Add to cart</button> <button class="btn ghost" id="px">✖</button></div>
 <div class="pad"><span></span><button data-k="f">⬆</button><span></span><button data-k="l">⬅</button><button data-k="b">⬇</button><button data-k="r">➡</button></div>
 <div class="go"><button class="btn orange" id="pay">💳 Go to the checkout</button></div>
-<div class="jump"><span>Go to aisle:</span><button class="btn" data-a="0" style="background:#2fbf71">🍎 Fruit &amp; Veg</button><button class="btn" data-a="1" style="background:#3fa0ff">🥛 Dairy</button><button class="btn" data-a="2" style="background:#f2a33a">🍞 Bakery</button></div>
+<div class="jump"><span>Go to aisle:</span><button class="btn" data-a="0" style="background:#2fbf71">🍎 Fruit &amp; Veg</button><button class="btn" data-a="1" style="background:#3fa0ff">🥛 Dairy</button><button class="btn" data-a="2" style="background:#f2a33a">🍞 Bakery</button><button class="btn" data-a="3" style="background:#e53935">🥤 Drinks</button></div>
 
 <div id="intro"><div class="card">
   <h1>🛒 Hadash Supermarket</h1>
   <p><b>Welcome!</b> Find everything on your shopping list. Don’t spend more than your budget!</p>
   <div class="mis" id="mis"></div>
-  <p>Aisles: 🍎 Fruit &amp; Vegetables · 🥛 Dairy · 🍞 Bakery<br>At the checkout, <b>Joe</b> is the cashier. Answer him in English!</p>
+  <p>Aisles: 🍎 Fruit &amp; Vegetables · 🥛 Dairy · 🍞 Bakery · 🥤 Drinks<br>At the checkout, <b>Joe</b> is the cashier. Answer him in English!</p>
   <button class="btn green" id="start">▶ Let’s go shopping!</button>
 </div></div>
 <div id="till"><div class="card" id="tc"></div></div>
@@ -64,13 +64,15 @@
 <script type="module">
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
 const $ = q => document.querySelector(q);
-const P = [ // name, emoji, price, aisle, article
- ['apple','🍎',1,0,'an'],['banana','🍌',1,0,'a'],['orange','🍊',1,0,'an'],['grapes','🍇',3,0,'some'],['carrot','🥕',1,0,'a'],['tomato','🍅',1,0,'a'],['broccoli','🥦',2,0,'some'],['potato','🥔',1,0,'a'],['strawberries','🍓',3,0,'some'],['lemon','🍋',1,0,'a'],
- ['milk','🥛',2,1,'some'],['cheese','🧀',3,1,'some'],['eggs','🥚',2,1,'some'],['butter','🧈',2,1,'some'],['ice cream','🍨',4,1,'some'],['bottle of water','WATER',1,1,'a'],
- ['bread','🍞',2,2,'some'],['croissant','🥐',1,2,'a'],['cookies','🍪',2,2,'some'],['cupcake','🧁',2,2,'a'],['bagel','🥯',1,2,'a'],['cake','🎂',5,2,'a'],['pancakes','🥞',3,2,'some'],['pretzel','🥨',1,2,'a']];
-const AISLE = ['Fruit & Vegetables','Dairy','Bakery'], COL = [0x2fbf71,0x3fa0ff,0xf2a33a];
+const P = [ // name, emoji (or drawn picture), price, aisle, article
+ ['apple','🍎',1,0,'an'],['banana','🍌',1,0,'a'],['orange','🍊',1,0,'an'],['grapes','🍇',3,0,'some'],['pear','🍐',1,0,'a'],['pineapple','🍍',3,0,'a'],['mango','🥭',2,0,'a'],['watermelon','🍉',4,0,'a'],['strawberries','🍓',3,0,'some'],['lemon','🍋',1,0,'a'],['avocado','🥑',2,0,'an'],
+ ['carrot','🥕',1,0,'a'],['tomato','🍅',1,0,'a'],['broccoli','🥦',2,0,'some'],['potato','🥔',1,0,'a'],['corn','🌽',1,0,'some'],['cucumber','🥒',1,0,'a'],['onion','🧅',1,0,'an'],
+ ['milk','🥛',2,1,'some'],['cheese','🧀',3,1,'some'],['eggs','🥚',2,1,'some'],['butter','🧈',2,1,'some'],['ice cream','🍨',4,1,'some'],['yogurt','YOGURT',1,1,'a'],
+ ['bread','🍞',2,2,'some'],['croissant','🥐',1,2,'a'],['cookies','🍪',2,2,'some'],['cupcake','🧁',2,2,'a'],['bagel','🥯',1,2,'a'],['cake','🎂',5,2,'a'],['pancakes','🥞',3,2,'some'],['pretzel','🥨',1,2,'a'],['doughnut','🍩',1,2,'a'],
+ ['bottle of water','WATER',1,3,'a'],['bottle of soda','SODA',2,3,'a'],['orange juice','OJ',3,3,'some'],['apple juice','AJ',3,3,'some'],['juice box','🧃',1,3,'a'],['coffee','☕',4,3,'some'],['tea','🍵',3,3,'some'],['coconut water','🥥',2,3,'some']];
+const AISLE = ['Fruit & Vegetables','Dairy','Bakery','Drinks'], COL = [0x2fbf71,0x3fa0ff,0xf2a33a,0xe53935];
 const NUM = ['zero','one','two','three','four','five','six','seven','eight','nine','ten','eleven','twelve','thirteen','fourteen','fifteen'];
-const plural = n => n==='bottle of water'?'bottles of water':/s$|ice cream|milk|cheese|butter|bread|broccoli|grapes/.test(n) ? n : n.replace(/(o)$/, '$1es').replace(/([^s])$/,'$1s');
+const plural = n => /^bottle of /.test(n)?n.replace('bottle','bottles'):/juice box/.test(n)?'juice boxes':/juice|coffee|tea|corn|coconut water|yogurt/.test(n)&&n!=='yogurt'?n:/s$|ice cream|milk|cheese|butter|bread|broccoli|grapes/.test(n) ? n : n.replace(/(tomat|potat|mang)o$/, '$1oes').replace(/([^s])$/,'$1s');
 let BUDGET = 10, cart = [], need = [];
 
 /* ---- voice ---- */
@@ -91,7 +93,7 @@ function mission(){
 }
 function have(name){return cart.filter(c=>c[0]===name).length;}
 function drawList(){
-  $('#list').innerHTML=need.map(n=>`<li class="${have(n.p[0])>=n.q?'ok':''}">${em(n.p[1])} ${n.q>1?n.q+' '+plural(n.p[0]):(n.p[4]==='some'?'some ':n.p[0]==='bottle of water'?'a ':'1 ')+n.p[0]}</li>`).join('');
+  $('#list').innerHTML=need.map(n=>`<li class="${have(n.p[0])>=n.q?'ok':''}">${em(n.p[1])} ${n.q>1?n.q+' '+plural(n.p[0]):(n.p[4]==='some'?'some ':n.p[4]==='a'||n.p[4]==='an'?n.p[4]+' ':'1 ')+n.p[0]}</li>`).join('');
   const sp=cart.reduce((a,c)=>a+c[2],0); $('#sp').textContent='$'+sp; $('#sp').style.color=sp>BUDGET?'#c0392b':'';
   $('#cart').innerHTML=cart.length?cart.map((c,i)=>`<div><span>${em(c[1])} ${c[0]}</span><span>$${c[2]} <button data-i="${i}">✖</button></span></div>`).join(''):'<i>Empty</i>';
   document.querySelectorAll('#cart [data-i]').forEach(b=>b.onclick=()=>{const it=cart.splice(+b.dataset.i,1)[0];if(it&&it.obj){it.obj.visible=true;pickables.push(it.obj);}drawList();});
@@ -118,29 +120,38 @@ const FL=[0xe53935,0xffc107,0x43a047,0x1e88e5,0x8e24aa,0xfb8c00];
 for(let r=0;r<4;r++){const z=-10+r*4.5;for(let i=0;i<26;i++){const g=new THREE.Mesh(new THREE.ConeGeometry(.22,.45,3),new THREE.MeshLambertMaterial({color:FL[(i+r)%6]}));g.rotation.x=Math.PI;g.position.set(-12.5+i,4.55-Math.sin(i/25*Math.PI)*.35,z);scene.add(g);}}
 // fruit stands near the entrance
 const ball=(c,r,x,y,z)=>{const m=new THREE.Mesh(new THREE.SphereGeometry(r,14,10),new THREE.MeshLambertMaterial({color:c}));m.position.set(x,y,z);scene.add(m);};
-[[-5,0xe53935],[5,0xfb8c00]].forEach(([bx,c])=>{box(2.2,.7,1.2,0x8d6e63,bx,.35,4.5);for(let i=0;i<7;i++)for(let j=0;j<4;j++)ball(c,.14,bx-.9+i*.3,.82+((i+j)%2)*.05,4.05+j*.3);});
+[[-6,0xe53935],[6,0xfb8c00]].forEach(([bx,c])=>{box(2.2,.7,1.2,0x8d6e63,bx,.35,4.5);for(let i=0;i<7;i++)for(let j=0;j<4;j++)ball(c,.14,bx-.9+i*.3,.82+((i+j)%2)*.05,4.05+j*.3);});
 
 function label(text,bg,fg,w=512,h=128,font=64){const c=document.createElement('canvas');c.width=w;c.height=h;const x=c.getContext('2d');x.fillStyle=bg;x.beginPath();x.roundRect(4,4,w-8,h-8,28);x.fill();x.fillStyle=fg;x.font=`700 ${font}px Fredoka, Nunito, sans-serif`;x.textAlign='center';x.textBaseline='middle';x.fillText(text,w/2,h/2+4);const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;return t;}
-function drawBottle(x,W){x.save();x.translate(W/2,W/2);const k=W/256;x.scale(k,k);
-  x.fillStyle='#e8f6ff';x.strokeStyle='#2b8fd6';x.lineWidth=6;x.beginPath();x.roundRect(-38,-70,76,175,26);x.fill();x.stroke();
-  x.fillStyle='#bfe6ff';x.beginPath();x.roundRect(-30,-10,60,105,18);x.fill();
-  x.fillStyle='#e8f6ff';x.beginPath();x.moveTo(-26,-70);x.lineTo(-16,-98);x.lineTo(16,-98);x.lineTo(26,-70);x.closePath();x.fill();x.stroke();
-  x.fillStyle='#1673e6';x.fillRect(-18,-118,36,22);x.fillStyle='#fff';x.fillRect(-38,-28,76,36);x.fillStyle='#1673e6';x.font='bold 24px sans-serif';x.textAlign='center';x.textBaseline='middle';x.fillText('WATER',0,-10);x.restore();}
-const BOTTLE=(()=>{const c=document.createElement('canvas');c.width=c.height=128;drawBottle(c.getContext('2d'),128);return c.toDataURL();})();
-const em=e=>e==='WATER'?`<img src="${BOTTLE}" style="height:1.1em;vertical-align:-.2em">`:e;
+function drawBottle(x,W,body,cap,txt,txtc){x.save();x.translate(W/2,W/2);x.scale(W/256,W/256);
+  x.fillStyle=body;x.strokeStyle='rgba(0,0,0,.25)';x.lineWidth=5;x.beginPath();x.roundRect(-38,-70,76,175,26);x.fill();x.stroke();
+  x.fillStyle='rgba(255,255,255,.35)';x.beginPath();x.roundRect(-28,-60,14,150,8);x.fill();
+  x.fillStyle=body;x.beginPath();x.moveTo(-26,-70);x.lineTo(-16,-98);x.lineTo(16,-98);x.lineTo(26,-70);x.closePath();x.fill();x.stroke();
+  x.fillStyle=cap;x.fillRect(-18,-118,36,22);x.fillStyle='#fff';x.fillRect(-38,-28,76,40);x.fillStyle=txtc;x.font='bold 26px sans-serif';x.textAlign='center';x.textBaseline='middle';x.fillText(txt,0,-8);x.restore();}
+function drawCarton(x,W,body,fruit,txt){x.save();x.translate(W/2,W/2);x.scale(W/256,W/256);
+  x.fillStyle=body;x.strokeStyle='rgba(0,0,0,.25)';x.lineWidth=5;x.fillRect(-48,-60,96,170);x.strokeRect(-48,-60,96,170);
+  x.fillStyle='#fff';x.beginPath();x.moveTo(-48,-60);x.lineTo(0,-105);x.lineTo(48,-60);x.closePath();x.fill();x.stroke();x.fillRect(-10,-118,20,16);
+  x.font='64px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif';x.textAlign='center';x.textBaseline='middle';x.fillText(fruit,0,10);
+  x.fillStyle='#fff';x.font='bold 22px sans-serif';x.fillText(txt,0,80);x.restore();}
+function drawYogurt(x,W){x.save();x.translate(W/2,W/2);x.scale(W/256,W/256);x.fillStyle='#fff';x.strokeStyle='#8e24aa';x.lineWidth=6;x.beginPath();x.moveTo(-60,-50);x.lineTo(60,-50);x.lineTo(44,90);x.lineTo(-44,90);x.closePath();x.fill();x.stroke();
+  x.fillStyle='#f8bbd0';x.fillRect(-62,-64,124,18);x.font='56px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif';x.textAlign='center';x.textBaseline='middle';x.fillText('🍓',0,10);x.fillStyle='#8e24aa';x.font='bold 22px sans-serif';x.fillText('YOGURT',0,66);x.restore();}
+const DRAW={WATER:(x,W)=>drawBottle(x,W,'#cfeeff','#1673e6','WATER','#1673e6'),SODA:(x,W)=>drawBottle(x,W,'#e53935','#b71c1c','SODA','#e53935'),
+  OJ:(x,W)=>drawCarton(x,W,'#fb8c00','🍊','JUICE'),AJ:(x,W)=>drawCarton(x,W,'#43a047','🍏','JUICE'),YOGURT:drawYogurt};
+const PIC={};const picURL=e=>PIC[e]||(PIC[e]=(()=>{const c=document.createElement('canvas');c.width=c.height=128;DRAW[e](c.getContext('2d'),128);return c.toDataURL();})());
+const em=e=>DRAW[e]?`<img src="${picURL(e)}" style="height:1.1em;vertical-align:-.2em">`:e;
 
-function emojiTex(e){const c=document.createElement('canvas');c.width=c.height=256;const x=c.getContext('2d');x.font='200px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif';if(e==='WATER')drawBottle(x,256);else{x.textAlign='center';x.textBaseline='middle';x.fillText(e,128,140);}const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;return t;}
+function emojiTex(e){const c=document.createElement('canvas');c.width=c.height=256;const x=c.getContext('2d');x.font='200px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif';if(DRAW[e])DRAW[e](x,256);else{x.textAlign='center';x.textBaseline='middle';x.fillText(e,128,140);}const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;return t;}
 const pickables=[],walls=[];
 // 3 aisles: shelves along z, at x = -6, 0, 6 ; each aisle has two shelf units facing the walkway
-const AX=[-7,0,7];
+const AX=[-9,-3,3,9];
 const TEX={};const texOf=e=>TEX[e]||(TEX[e]=emojiTex(e));
 const TAGS={};const tagOf=n=>TAGS[n]||(TAGS[n]=label('$'+n,'#fff36b','#17233f',256,128,84));
 AISLE.forEach((name,a)=>{
   const x=AX[a], items=P.filter(p=>p[3]===a);
-  const sign=new THREE.Mesh(new THREE.PlaneGeometry(3.6,.9),new THREE.MeshBasicMaterial({map:label(['🍎 ','🥛 ','🍞 '][a]+name,'#'+COL[a].toString(16).padStart(6,'0'),'#fff',768,192,78),transparent:true}));sign.position.set(x,3.8,1.2);scene.add(sign);
+  const sign=new THREE.Mesh(new THREE.PlaneGeometry(3.6,.9),new THREE.MeshBasicMaterial({map:label(['🍎 ','🥛 ','🍞 ','🥤 '][a]+name,'#'+COL[a].toString(16).padStart(6,'0'),'#fff',768,192,78),transparent:true}));sign.position.set(x,3.8,1.2);scene.add(sign);
   [-1.6,1.6].forEach((dx,side)=>{
     const sx=x+dx, dir=side?-1:1;                         // dir points to the walkway
-    walls.push(box(.16,2.7,10,[0xc8f2d8,0xcfe6ff,0xffe2bf][a],sx,1.35,-4));       // back panel (also blocks taps through the shelf)
+    walls.push(box(.16,2.7,10,[0xc8f2d8,0xcfe6ff,0xffe2bf,0xffd0d0][a],sx,1.35,-4));       // back panel (also blocks taps through the shelf)
     box(.9,.12,10,COL[a],sx+dir*.3,.06,-4);                 // base
     for(let lv=0;lv<4;lv++){box(.75,.05,10,0xffffff,sx+dir*.38,.42+lv*.62,-4);box(.04,.1,10,COL[a],sx+dir*.76,.42+lv*.62,-4);} // shelves + colored lip
     [-9,1].forEach(z=>box(.8,2.7,.08,0xe3e9f3,sx+dir*.35,1.35,z));  // side panels
@@ -166,7 +177,7 @@ document.querySelectorAll('.pad button').forEach(b=>{const k=b.dataset.k;b.onpoi
 let drag=null,moved=0,hov=null;
 cv.addEventListener('pointerdown',e=>{drag=[e.clientX,e.clientY];moved=0;});
 addEventListener('pointermove',e=>{if(!drag){if(e.pointerType==='mouse'){let p=find(e.clientX,e.clientY);if(p&&!p.userData.p)p=null;if(p!==hov){if(hov)hov.scale.setScalar(.46);hov=p;if(p)p.scale.setScalar(.6);cv.style.cursor=p?'pointer':'grab';}}return;}
-  const dx=e.clientX-drag[0],dy=e.clientY-drag[1];moved+=Math.abs(dx)+Math.abs(dy);yaw-=dx*.005;pitch=Math.max(-.7,Math.min(.5,pitch-dy*.004));drag=[e.clientX,e.clientY];});
+  const dx=e.clientX-drag[0],dy=e.clientY-drag[1];moved+=Math.abs(dx)+Math.abs(dy);yaw-=dx*.0035;pitch=Math.max(-.35,Math.min(.25,pitch-dy*.0025));drag=[e.clientX,e.clientY];});
 addEventListener('pointerup',e=>{if(drag&&moved<(e.pointerType==='touch'?25:12))tap(e);drag=null;});
 const ray=new THREE.Raycaster(),mv=new THREE.Vector2(),tmp=new THREE.Vector3();let cur=null;
 function find(cx,cy){ // what is under the finger: direct hit, otherwise the closest visible product within 60px
@@ -184,11 +195,13 @@ $('#padd').onclick=()=>{const it=cur.slice();it.obj=curObj;cart.push(it);
   requestAnimationFrame(()=>{f.style.left=c.left+20+'px';f.style.top=c.top+'px';f.style.fontSize='22px';f.style.opacity='.6';});setTimeout(()=>{f.remove();drawList();ching();const sp=$('#sp');sp.style.transform='scale(1.6)';setTimeout(()=>sp.style.transform='',300);},820);
   if(curObj){curObj.visible=false;const k=pickables.indexOf(curObj);if(k>=0)pickables.splice(k,1);}
   $('#pick').style.display='none';const n=need.find(n=>n.p[0]===cur[0]);speak((cur[4]==='some'?cur[0]:cur[4]+' '+cur[0])+' in the cart! '+(n?(have(cur[0])>=n.q?'Great! You have all the '+(n.q>1?plural(cur[0]):cur[0])+'.':'Good! One more.'):'It is not on your list. That’s OK!'));};
-function step(dt){const sp=3.2*dt,f=(keys.ArrowUp||keys.w||keys.f?1:0)-(keys.ArrowDown||keys.s||keys.b?1:0),t=(keys.ArrowLeft||keys.a||keys.l?1:0)-(keys.ArrowRight||keys.d||keys.r?1:0);
-  yaw+=t*1.8*dt;const nx=cam.position.x-Math.sin(yaw)*f*sp,nz=cam.position.z-Math.cos(yaw)*f*sp;
-  const blocked=(x,z)=>Math.abs(x)>12.3||z<-12.3||z>12.3||(z>-9.3&&z<1.3&&AX.some(ax=>[-1.6,1.6].some(dx=>Math.abs(x-(ax+dx))<.95)))||(Math.abs(x)<2.4&&z>7.7&&z<9.6);
+let vel=0,turn=0;
+function step(dt){const f=(keys.ArrowUp||keys.w||keys.f?1:0)-(keys.ArrowDown||keys.s||keys.b?1:0),t=(keys.ArrowLeft||keys.a||keys.l?1:0)-(keys.ArrowRight||keys.d||keys.r?1:0);
+  vel+=(f*2.6-vel)*Math.min(1,dt*6);turn+=(t*1.3-turn)*Math.min(1,dt*8);yaw+=turn*dt;   // smooth start/stop, gentle turning
+  const sp=vel*dt,nx=cam.position.x-Math.sin(yaw)*sp,nz=cam.position.z-Math.cos(yaw)*sp;
+  const blocked=(x,z)=>Math.abs(x)>12.3||z<-12.3||z>12.3||(z>-9.3&&z<1.3&&AX.some(ax=>[-1.6,1.6].some(dx=>Math.abs(x-(ax+dx))<.95)))||(Math.abs(x)<2.4&&z>7.7&&z<9.6)||(Math.abs(Math.abs(x)-6)<1.4&&Math.abs(z-4.5)<.9);
   if(!blocked(nx,cam.position.z))cam.position.x=nx;if(!blocked(cam.position.x,nz))cam.position.z=nz;
-  cam.rotation.set(pitch,yaw,0,'YXZ');}
+  pitch+=(-.05-pitch)*Math.min(1,dt*1.5)*(drag?0:1);}
 let glide=null;function goAisle(a){glide={x:AX[a],z:1.9,yaw:0,t:0,sx:cam.position.x,sz:cam.position.z,syaw:yaw};$('#pick').style.display='none';speak(AISLE[a]);}
 document.querySelectorAll('.jump [data-a]').forEach(b=>b.onclick=()=>goAisle(+b.dataset.a));
 function doGlide(dt){if(!glide)return;glide.t=Math.min(1,glide.t+dt/1.1);const k=glide.t<.5?2*glide.t*glide.t:1-Math.pow(-2*glide.t+2,2)/2;
