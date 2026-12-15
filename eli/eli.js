@@ -135,6 +135,12 @@
       .then(function (d) { if (d && d.error) throw d.error; return String(d.text || d.reply || '').trim(); });
   }
   var SAFE = 'Stay on safe, positive, family-friendly topics: family, friends, school, food, colors, animals, sports, hobbies, nature, science, helping others. Never mention magic, witches, ghosts, monsters, spirits, supernatural legends, Halloween, carnival, or religious festivals of other traditions.';
+  /* variedad: cada sesión baraja preguntas y palabras, elige ángulos distintos y evita repetir lo que ya se preguntó antes */
+  function shuf(a) { a = (a || []).slice(); for (var i = a.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)), t = a[i]; a[i] = a[j]; a[j] = t; } return a; }
+  var ANGLES = ['your daily routine', 'your weekend', 'a favorite place', 'a happy memory', 'your family', 'your best friend', 'food you like and dislike', 'a person you admire', 'your next vacation plans', 'comparing two things (which is better and why)', 'describing what you see around you right now', 'your school day', 'sports and games', 'animals and pets', 'nature and the weather', 'music and family-friendly movies', 'helping at home or in your community', 'technology, robots and inventions', 'travel and countries', 'your dreams for the future', 'a typical day of someone in your family', 'clothes and shopping', 'healthy habits', 'a problem and how you solved it'];
+  function recentKey(o) { return 'eli-recent-' + o.lang + '-' + String(o.topic).slice(0, 60); }
+  function recent(o) { return store(recentKey(o)) || []; }
+  function remember(o, q) { try { var r = recent(o); r.push(q); localStorage.setItem(recentKey(o), JSON.stringify(r.slice(-30))); } catch (e) {} }
   function rules(o) {
     var L = o.lang === 'fr' ? 'French' : 'English';
     return 'You are running a short SPEAKING ' + (o.mode === 'exam' ? 'TEST' : 'PRACTICE') + ' for a Hadash Academy student. Two friendly cartoon kids talk with the student: Eli (a girl) and Joe (a boy). Speak only ' + L + '.\n' +
@@ -146,10 +152,12 @@
       '- First react to the student’s last answer in a few words (warm, encouraging; do not correct grammar harshly; you may repeat the answer correctly in a natural way).\n' +
       '- If the student did not understand or said nothing, repeat the question in simpler words. If the student answers well, ask something a bit harder.\n' +
       '- Mix question types: personal questions, likes and dislikes, describing a picture or a person, and simple “why?” or “what about you?” follow-ups.\n' +
+      '- VARIETY: every question must explore a DIFFERENT angle of the topic; never ask two similar questions in one session. For this session, connect the topic to these angles: ' + o.angles.join('; ') + '. Vary the question words too (what, where, when, who, how often, which, why, would you…).\n' +
+      (o.avoid && o.avoid.length ? '- The student already heard these questions in earlier sessions; do NOT repeat them or ask them in other words: ' + o.avoid.join(' | ') + '\n' : '') +
       '- ' + SAFE + '\n' +
       'Reply ONLY in this format, each label on its own line:\nWHO: Eli or Joe\nSAY: what they say (maximum 2 short sentences, in ' + L + ')\nMOOD: happy (the last answer was good) or ok or help (the student struggled)\n' +
       'When I write "LAST TURN", react to the answer and say a warm goodbye, with no new question.\n' +
-      'Start now: Eli and Joe say hello (one of them speaks) and ask the first question.';
+      'Start now: ' + (Math.random() < .5 ? 'Eli' : 'Joe') + ' says hello in a fresh way (not just “Hi, how are you?”) and asks the first question.';
   }
   function parse(t) {
     var r = { who: 'Eli', say: '', mood: 'ok' };
@@ -182,6 +190,7 @@
   var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
   function mount(root, opts) {
     var o = Object.assign({ lang: 'en', level: 'A1', topic: 'everyday life', words: [], questions: [], turns: 5, mode: 'practice', code: store('hadash-sunny-code') || '' }, opts || {});
+    o.questions = shuf(o.questions); o.words = shuf(o.words); o.angles = shuf(ANGLES).slice(0, 4); o.avoid = recent(o).slice(-15);
     var ui = stage(root), msgs = [{ role: 'user', content: rules(o) }], conv = [], confs = [], turn = 0, typed = !SR, L = o.lang;
     var T = L === 'fr'
       ? { start: '▶ Commencer', speak: '🎤 Parle', stop: '⏹ J’ai fini', listening: 'Je t’écoute…', think: '…', again: 'Je n’ai rien entendu. Essaie encore !', type: 'Écris ta réponse', send: 'Envoyer', grading: 'Eli et Joe calculent ta note…', skip: 'Je ne sais pas' }
@@ -203,7 +212,7 @@
         ctrl.innerHTML = '<p class="ej-live">' + T.think + '</p>'; ui.bubble('<span class="ej-live">…</span>');
         ai(o.code, msgs).then(function (t) {
           aiTurn.retried = false; msgs.push({ role: 'assistant', content: t }); var r = parse(t);
-          conv.push({ who: r.who, t: r.say });
+          conv.push({ who: r.who, t: r.say }); if (/\?/.test(r.say)) remember(o, r.say.slice(r.say.lastIndexOf('.', r.say.indexOf('?')) + 1).trim().slice(0, 120));
           if (r.mood === 'happy' && turn > 0) ui.cheer('eli');   // Eli aplaude cuando el niño lo hace bien
           ui.bubble('<b>' + r.who + ':</b> ' + esc(r.say));
           return say(ui, L, r.who, r.say).then(function () { if (turn >= o.turns) return finish(); studentTurn(r); });
