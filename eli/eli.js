@@ -11,7 +11,7 @@
   var BASE = (document.currentScript && document.currentScript.src || '/eli/eli.js').replace(/eli\.js.*$/, '');
   /* zonas de los ojos y la boca, en % de la imagen (580×680) */
   var FACES = {
-    eli: { img: 'eli.webp', eyes: [[12.1, 60.3, 10.3, 8.8], [31.0, 66.2, 12.1, 8.8]], mouth: [19, 75, 13.8, 6.6], skin: '#f7a45e' },
+    eli: { robot: { img: 'eli_robot.jpg?v=1', lids: [[43.4, 17.1, 5, 2.4], [51.7, 16.3, 4.7, 2.3]], mouth: [47.6, 21.2, 6, 1.4], skin: '#d99878', glow: '255,110,210' }, img: 'eli.webp', eyes: [[12.1, 60.3, 10.3, 8.8], [31.0, 66.2, 12.1, 8.8]], mouth: [19, 75, 13.8, 6.6], skin: '#f7a45e' },
     joe: { img: 'joe.webp', eyes: [[42.2, 54.1, 13.8, 9.1], [64.1, 57.6, 11.7, 7.9]], mouth: [47.4, 68.8, 16.4, 7.1], skin: '#f6a259' }
   };
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
@@ -21,11 +21,33 @@
   /* ---------------- personajes ---------------- */
   function avatar(key) {
     var f = FACES[key], name = key === 'eli' ? 'Eli' : 'Joe';
+    if (f.robot) {   /* avatar holograma: robot humanoide con la cara del libro */
+      var R = f.robot, box = function (b) { return 'left:' + b[0] + '%;top:' + b[1] + '%;width:' + b[2] + '%;height:' + b[3] + '%'; };
+      return '<div class="ej-av ej-robo" data-k="' + key + '" style="--ej-glow:' + R.glow + ';--ej-skin:' + R.skin + '"><div class="ej-holo"><div class="ej-float">' +
+        '<img src="' + BASE + R.img + '" alt="' + name + '" draggable="false">' + R.lids.map(function (b) { return '<span class="ej-lid2" style="' + box(b) + '"></span>'; }).join('') +
+        '<span class="ej-mouth2" style="' + box(R.mouth) + '"></span><span class="ej-scan"></span><span class="ej-sweep"></span>' +
+        '<span class="ej-clap">👏</span></div></div><b>' + name + '</b></div>';
+    }
     var lids = f.eyes.map(function (e) { return '<span class="ej-lid" style="left:' + e[0] + '%;top:' + e[1] + '%;width:' + e[2] + '%;height:' + e[3] + '%"></span>'; }).join('');
     var m = f.mouth, bs = (100 / m[2] * 100) + '% ' + (100 / m[3] * 100) + '%', bp = (m[0] / (100 - m[2]) * 100) + '% ' + (m[1] / (100 - m[3]) * 100) + '%';
     return '<div class="ej-av" data-k="' + key + '" style="--ej-skin:' + f.skin + '"><div class="ej-pic"><img src="' + BASE + f.img + '" alt="' + name + '" draggable="false">' + lids +
       '<span class="ej-mouth" style="left:' + m[0] + '%;top:' + m[1] + '%;width:' + m[2] + '%;height:' + m[3] + '%;background-image:url(' + BASE + f.img + ');background-size:' + bs + ';background-position:' + bp + '"></span>' +
       '<span class="ej-hand">👋</span></div><b>' + name + '</b></div>';
+  }
+  /* aplausos: sonido corto hecho en el navegador (sin archivos) */
+  var AC = null;
+  function clapSound() {
+    try {
+      AC = AC || new (window.AudioContext || window.webkitAudioContext)();
+      var t0 = AC.currentTime;
+      for (var i = 0; i < 7; i++) {
+        var len = .09, buf = AC.createBuffer(1, Math.floor(AC.sampleRate * len), AC.sampleRate), d = buf.getChannelData(0);
+        for (var j = 0; j < d.length; j++) d[j] = (Math.random() * 2 - 1) * Math.pow(1 - j / d.length, 4);
+        var src = AC.createBufferSource(), bp = AC.createBiquadFilter(), g = AC.createGain();
+        src.buffer = buf; bp.type = 'bandpass'; bp.frequency.value = 1200 + Math.random() * 900; bp.Q.value = .8; g.gain.value = .45;
+        src.connect(bp); bp.connect(g); g.connect(AC.destination); src.start(t0 + i * .16 + Math.random() * .03);
+      }
+    } catch (e) {}
   }
   function stage(root) {
     root.classList.add('ej');
@@ -40,6 +62,7 @@
       bubble: function (html) { root.querySelector('#ejb').innerHTML = html; },
       wave: function (k) { var a = avs[k]; a.classList.remove('wave'); void a.offsetWidth; a.classList.add('wave'); setTimeout(function () { a.classList.remove('wave'); }, 2000); },
       cheer: function (k) {
+        clapSound();
         var a = avs[k]; a.classList.remove('cheer'); void a.offsetWidth; a.classList.add('cheer'); setTimeout(function () { a.classList.remove('cheer'); }, 1100);
         var st = root.querySelector('.ej-stage'), r = a.getBoundingClientRect(), s0 = st.getBoundingClientRect();
         for (var i = 0; i < 10; i++) { var e = document.createElement('span'); e.className = 'ej-burst'; e.textContent = ['⭐', '🎉', '✨', '🌟'][i % 4];
@@ -181,7 +204,7 @@
         ai(o.code, msgs).then(function (t) {
           msgs.push({ role: 'assistant', content: t }); var r = parse(t);
           conv.push({ who: r.who, t: r.say });
-          if (r.mood === 'happy' && turn > 0) ui.cheer(Math.random() < .5 ? 'eli' : 'joe');
+          if (r.mood === 'happy' && turn > 0) ui.cheer('eli');   // Eli aplaude cuando el niño lo hace bien
           ui.bubble('<b>' + r.who + ':</b> ' + esc(r.say));
           return say(ui, L, r.who, r.say).then(function () { if (turn >= o.turns) return finish(); studentTurn(r); });
         }).catch(fail);
