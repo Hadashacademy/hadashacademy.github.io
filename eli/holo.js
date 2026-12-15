@@ -12,22 +12,22 @@ void main(){
   gl_Position = projectionMatrix * viewMatrix * w;
 }`;
 const HOLO_FS = `
-uniform vec3 uColor; uniform float uTime; uniform float uPower; uniform float uFill;
+uniform vec3 uColor; uniform float uTime; uniform float uPower; uniform float uFill; uniform float uEdge;
 varying vec3 vN; varying vec3 vV; varying vec3 vW;
 void main(){
   float fres = pow(1.0 - abs(dot(normalize(vN), normalize(vV))), 2.2);
   float scan = smoothstep(.35,.5,fract(vW.y*38.0 - uTime*1.6)) * .22;
   float band = smoothstep(.0,.04,abs(fract(vW.y*.9 - uTime*.35)-.5)) ;
-  float glow = uFill + fres*1.25 + scan + (1.0-band)*.35;
+  float glow = uFill + fres*1.25*uEdge + scan + (1.0-band)*.35;
   float flick = .93 + .07*sin(uTime*37.0 + vW.y*3.0);
   gl_FragColor = vec4(uColor * glow * uPower * flick, clamp(glow*.85,0.0,1.0) * uPower);
 }`;
 
-function holoMat(color, fill = .18) {
+function holoMat(color, fill = .18, edge = 1) {
   return new THREE.ShaderMaterial({
     vertexShader: HOLO_VS, fragmentShader: HOLO_FS, transparent: true, depthWrite: false,
     blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
-    uniforms: { uColor: { value: new THREE.Color(color) }, uTime: { value: 0 }, uPower: { value: 1 }, uFill: { value: fill } }
+    uniforms: { uColor: { value: new THREE.Color(color) }, uTime: { value: 0 }, uPower: { value: 1 }, uFill: { value: fill }, uEdge: { value: edge } }
   });
 }
 const glowMat = (c, o = 1) => new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: o, blending: THREE.AdditiveBlending, depthWrite: false });
@@ -89,17 +89,17 @@ function makeKid(kind, mats) {
   parts.smile = smile; parts.mouth = mouth;
   // hair: curly clusters on the upper half of the head
   const H = new THREE.Group(); head.add(H);
-  const n = kind === 'eli' ? 95 : 70, rr = kind === 'eli' ? .47 : .45;
+  const n = kind === 'eli' ? 80 : 60, rr = kind === 'eli' ? .47 : .45;
   for (let i = 0; i < n; i++) {
     const y = 1 - (i / (n - 1)) * (kind === 'eli' ? 1.35 : .95), rad = Math.sqrt(Math.max(0, 1 - y * y)), th = i * 2.399963;
     const x = Math.cos(th) * rad, z = Math.sin(th) * rad;
-    if (z > .45 && y < .55) continue;                      // keep the face free
-    const c = sphere(kind === 'eli' ? .11 + (i % 3) * .015 : .085 + (i % 3) * .012, hair, 10);
+    if (kind === 'joe' ? (y < .38 && z > -.35) : (z > .05 && y < .5)) continue;   // keep the face free
+    const c = sphere(kind === 'eli' ? .1 + (i % 3) * .012 : .08 + (i % 3) * .01, hair, 10);
     c.position.set(x * rr, y * rr + .05, z * rr * .95 - .02); H.add(c);
   }
   if (kind === 'eli') {                                       // ponytail with a scrunchie
     const tie = new THREE.Mesh(new THREE.TorusGeometry(.09, .035, 8, 20), glowMat(0xff5fb8, .95)); tie.position.set(0, .52, -.1); tie.rotation.x = 1.2; H.add(tie);
-    for (let i = 0; i < 26; i++) { const c = sphere(.1, hair, 10); const a = i * 2.4, r = .12 + (i % 4) * .04; c.position.set(Math.cos(a) * r, .62 + (i % 6) * .06, -.14 + Math.sin(a) * r * .8); H.add(c); }
+    for (let i = 0; i < 18; i++) { const c = sphere(.09, hair, 10); const a = i * 2.4, r = .12 + (i % 4) * .04; c.position.set(Math.cos(a) * r, .62 + (i % 6) * .06, -.14 + Math.sin(a) * r * .8); H.add(c); }
     parts.pony = H;
   }
   return { group: g, rig, parts, mats };
@@ -143,18 +143,18 @@ function mount(el) {
   renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1)); renderer.setSize(W(), Hh());
   el.appendChild(renderer.domElement); renderer.domElement.style.touchAction = 'none'; renderer.domElement.style.display = 'block';
   const scene = new THREE.Scene();
-  const cam = new THREE.PerspectiveCamera(32, W() / Hh(), .1, 50); cam.position.set(0, 1.55, 7.2); cam.lookAt(0, 1.2, 0);
+  const cam = new THREE.PerspectiveCamera(30, W() / Hh(), .1, 50); cam.position.set(0, 1.65, 6.1); cam.lookAt(0, 1.32, 0);
   scene.add(new THREE.HemisphereLight(0x9fdcff, 0x0b1a3a, 1.2)); const dl = new THREE.DirectionalLight(0xffffff, 1.2); dl.position.set(2, 4, 3); scene.add(dl);
 
   const C = { eli: 0xff8ae0, joe: 0x3fe7ff };
   const kids = {};
   [['eli', -1.25], ['joe', 1.25]].forEach(([k, x]) => {
     const col = C[k];
-    const mats = { body: holoMat(col, .16), hair: holoMat(k === 'eli' ? 0xffb0f0 : 0x9ff3ff, .3), bright: glowMat(0xffffff, .9), soft: glowMat(col, .55) };
+    const mats = { body: holoMat(col, .16), hair: holoMat(k === 'eli' ? 0xd94fc0 : 0x1fa8c8, .04, .45), bright: glowMat(0xf2fdff, .75), soft: glowMat(col, .4) };
     const kid = makeKid(k, mats), base = makeBase(col);
     const holder = new THREE.Group(); holder.position.x = x; holder.add(base.group);
     kid.group.position.y = .12; kid.group.scale.setScalar(.95); holder.add(kid.group);
-    const lab = label(k === 'eli' ? 'ELI' : 'JOE', k === 'eli' ? '#ff8ae0' : '#3fe7ff'); lab.position.y = 2.65; holder.add(lab);
+    const lab = label(k === 'eli' ? 'ELI' : 'JOE', k === 'eli' ? '#ff8ae0' : '#3fe7ff'); lab.position.y = 2.9; holder.add(lab);
     kid.group.rotation.y = -x * .16;
     scene.add(holder);
     kids[k] = Object.assign(kid, { holder, base, talking: false, mood: null, moodT: 0, spin: 0, blinkAt: 1 + Math.random() * 3, baseRot: kid.group.rotation.y, drag: 0 });
