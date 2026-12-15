@@ -66,11 +66,11 @@ import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.m
 const $ = q => document.querySelector(q);
 const P = [ // name, emoji, price, aisle, article
  ['apple','🍎',1,0,'an'],['banana','🍌',1,0,'a'],['orange','🍊',1,0,'an'],['grapes','🍇',3,0,'some'],['carrot','🥕',1,0,'a'],['tomato','🍅',1,0,'a'],['broccoli','🥦',2,0,'some'],['potato','🥔',1,0,'a'],['strawberries','🍓',3,0,'some'],['lemon','🍋',1,0,'a'],
- ['milk','🥛',2,1,'some'],['cheese','🧀',3,1,'some'],['eggs','🥚',2,1,'some'],['butter','🧈',2,1,'some'],['ice cream','🍨',4,1,'some'],['water','💧',1,1,'some'],
+ ['milk','🥛',2,1,'some'],['cheese','🧀',3,1,'some'],['eggs','🥚',2,1,'some'],['butter','🧈',2,1,'some'],['ice cream','🍨',4,1,'some'],['bottle of water','WATER',1,1,'a'],
  ['bread','🍞',2,2,'some'],['croissant','🥐',1,2,'a'],['cookies','🍪',2,2,'some'],['cupcake','🧁',2,2,'a'],['bagel','🥯',1,2,'a'],['cake','🎂',5,2,'a'],['pancakes','🥞',3,2,'some'],['pretzel','🥨',1,2,'a']];
 const AISLE = ['Fruit & Vegetables','Dairy','Bakery'], COL = [0x2fbf71,0x3fa0ff,0xf2a33a];
 const NUM = ['zero','one','two','three','four','five','six','seven','eight','nine','ten','eleven','twelve','thirteen','fourteen','fifteen'];
-const plural = n => /s$|ice cream|water|milk|cheese|butter|bread|broccoli|grapes/.test(n) ? n : n.replace(/(o)$/, '$1es').replace(/([^s])$/,'$1s');
+const plural = n => n==='bottle of water'?'bottles of water':/s$|ice cream|milk|cheese|butter|bread|broccoli|grapes/.test(n) ? n : n.replace(/(o)$/, '$1es').replace(/([^s])$/,'$1s');
 let BUDGET = 10, cart = [], need = [];
 
 /* ---- voice ---- */
@@ -86,14 +86,14 @@ function speak(t,male){return new Promise(res=>{if(!S)return res();let done=fals
 function mission(){
   const pool=[...P].sort(()=>Math.random()-.5); need=[]; let cost=0;
   for(const p of pool){ if(need.length>=4)break; if(need.some(n=>n.p[3]===p[3])&&need.length<3)continue; const q=p[2]<=1&&Math.random()<.5?2:1; if(cost+p[2]*q>BUDGET-1)continue; need.push({p,q}); cost+=p[2]*q; }
-  $('#mis').innerHTML='Buy: '+need.map(n=>n.q>1?`${NUM[n.q]} ${plural(n.p[0])} ${n.p[1]}`:`${n.p[4]} ${n.p[0]} ${n.p[1]}`).join(', ')+`<br>Budget: <b>$${BUDGET}</b>`;
+  $('#mis').innerHTML='Buy: '+need.map(n=>n.q>1?`${NUM[n.q]} ${plural(n.p[0])} ${em(n.p[1])}`:`${n.p[4]} ${n.p[0]} ${em(n.p[1])}`).join(', ')+`<br>Budget: <b>$${BUDGET}</b>`;
   drawList();
 }
 function have(name){return cart.filter(c=>c[0]===name).length;}
 function drawList(){
-  $('#list').innerHTML=need.map(n=>`<li class="${have(n.p[0])>=n.q?'ok':''}">${n.p[1]} ${n.q>1?n.q+' '+plural(n.p[0]):(n.p[4]==='some'?'some ':'1 ')+n.p[0]}</li>`).join('');
+  $('#list').innerHTML=need.map(n=>`<li class="${have(n.p[0])>=n.q?'ok':''}">${em(n.p[1])} ${n.q>1?n.q+' '+plural(n.p[0]):(n.p[4]==='some'?'some ':n.p[0]==='bottle of water'?'a ':'1 ')+n.p[0]}</li>`).join('');
   const sp=cart.reduce((a,c)=>a+c[2],0); $('#sp').textContent='$'+sp; $('#sp').style.color=sp>BUDGET?'#c0392b':'';
-  $('#cart').innerHTML=cart.length?cart.map((c,i)=>`<div><span>${c[1]} ${c[0]}</span><span>$${c[2]} <button data-i="${i}">✖</button></span></div>`).join(''):'<i>Empty</i>';
+  $('#cart').innerHTML=cart.length?cart.map((c,i)=>`<div><span>${em(c[1])} ${c[0]}</span><span>$${c[2]} <button data-i="${i}">✖</button></span></div>`).join(''):'<i>Empty</i>';
   document.querySelectorAll('#cart [data-i]').forEach(b=>b.onclick=()=>{const it=cart.splice(+b.dataset.i,1)[0];if(it&&it.obj){it.obj.visible=true;pickables.push(it.obj);}drawList();});
 }
 
@@ -121,7 +121,15 @@ const ball=(c,r,x,y,z)=>{const m=new THREE.Mesh(new THREE.SphereGeometry(r,14,10
 [[-5,0xe53935],[5,0xfb8c00]].forEach(([bx,c])=>{box(2.2,.7,1.2,0x8d6e63,bx,.35,4.5);for(let i=0;i<7;i++)for(let j=0;j<4;j++)ball(c,.14,bx-.9+i*.3,.82+((i+j)%2)*.05,4.05+j*.3);});
 
 function label(text,bg,fg,w=512,h=128,font=64){const c=document.createElement('canvas');c.width=w;c.height=h;const x=c.getContext('2d');x.fillStyle=bg;x.beginPath();x.roundRect(4,4,w-8,h-8,28);x.fill();x.fillStyle=fg;x.font=`700 ${font}px Fredoka, Nunito, sans-serif`;x.textAlign='center';x.textBaseline='middle';x.fillText(text,w/2,h/2+4);const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;return t;}
-function emojiTex(e){const c=document.createElement('canvas');c.width=c.height=256;const x=c.getContext('2d');x.font='200px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif';x.textAlign='center';x.textBaseline='middle';x.fillText(e,128,140);const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;return t;}
+function drawBottle(x,W){x.save();x.translate(W/2,W/2);const k=W/256;x.scale(k,k);
+  x.fillStyle='#e8f6ff';x.strokeStyle='#2b8fd6';x.lineWidth=6;x.beginPath();x.roundRect(-38,-70,76,175,26);x.fill();x.stroke();
+  x.fillStyle='#bfe6ff';x.beginPath();x.roundRect(-30,-10,60,105,18);x.fill();
+  x.fillStyle='#e8f6ff';x.beginPath();x.moveTo(-26,-70);x.lineTo(-16,-98);x.lineTo(16,-98);x.lineTo(26,-70);x.closePath();x.fill();x.stroke();
+  x.fillStyle='#1673e6';x.fillRect(-18,-118,36,22);x.fillStyle='#fff';x.fillRect(-38,-28,76,36);x.fillStyle='#1673e6';x.font='bold 24px sans-serif';x.textAlign='center';x.textBaseline='middle';x.fillText('WATER',0,-10);x.restore();}
+const BOTTLE=(()=>{const c=document.createElement('canvas');c.width=c.height=128;drawBottle(c.getContext('2d'),128);return c.toDataURL();})();
+const em=e=>e==='WATER'?`<img src="${BOTTLE}" style="height:1.1em;vertical-align:-.2em">`:e;
+
+function emojiTex(e){const c=document.createElement('canvas');c.width=c.height=256;const x=c.getContext('2d');x.font='200px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif';if(e==='WATER')drawBottle(x,256);else{x.textAlign='center';x.textBaseline='middle';x.fillText(e,128,140);}const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;return t;}
 const pickables=[],walls=[];
 // 3 aisles: shelves along z, at x = -6, 0, 6 ; each aisle has two shelf units facing the walkway
 const AX=[-7,0,7];
@@ -168,11 +176,11 @@ function find(cx,cy){ // what is under the finger: direct hit, otherwise the clo
     const px=Math.hypot((tmp.x+1)/2*innerWidth-cx,(1-tmp.y)/2*innerHeight-cy);if(px<bd){ray.set(cam.position,tmp.copy(o.position).sub(cam.position).normalize());const w=ray.intersectObjects(walls)[0];if(w&&w.distance<d-.1)continue;bd=px;best=o;}}
   return best;}
 let curObj=null;function tap(e){const o=find(e.clientX,e.clientY);if(!o)return;if(o.userData.till)return checkout();curObj=o;show(o.userData.p);}
-function show(p){cur=p;$('#pe').textContent=p[1];$('#pn').textContent=p[0];$('#pp').textContent=`${AISLE[p[3]]} · $${p[2]}`;$('#pick').style.display='block';say(p);}
+function show(p){cur=p;$('#pe').innerHTML=em(p[1]);$('#pn').textContent=p[0];$('#pp').textContent=`${AISLE[p[3]]} · $${p[2]}`;$('#pick').style.display='block';say(p);}
 const say=p=>speak(`${p[4]==='some'?p[0]:p[4]+' '+p[0]}. ${NUM[p[2]]} dollar${p[2]>1?'s':''}.`);
 $('#psay').onclick=()=>say(cur);$('#px').onclick=()=>$('#pick').style.display='none';
 $('#padd').onclick=()=>{const it=cur.slice();it.obj=curObj;cart.push(it);
-  const r=$('#pe').getBoundingClientRect(),c=$('#cart').getBoundingClientRect(),f=document.createElement('div');f.className='fly';f.textContent=cur[1];f.style.left=r.left+'px';f.style.top=r.top+'px';document.body.appendChild(f);
+  const r=$('#pe').getBoundingClientRect(),c=$('#cart').getBoundingClientRect(),f=document.createElement('div');f.className='fly';f.innerHTML=em(cur[1]);f.style.left=r.left+'px';f.style.top=r.top+'px';document.body.appendChild(f);
   requestAnimationFrame(()=>{f.style.left=c.left+20+'px';f.style.top=c.top+'px';f.style.fontSize='22px';f.style.opacity='.6';});setTimeout(()=>{f.remove();drawList();ching();const sp=$('#sp');sp.style.transform='scale(1.6)';setTimeout(()=>sp.style.transform='',300);},820);
   if(curObj){curObj.visible=false;const k=pickables.indexOf(curObj);if(k>=0)pickables.splice(k,1);}
   $('#pick').style.display='none';const n=need.find(n=>n.p[0]===cur[0]);speak((cur[4]==='some'?cur[0]:cur[4]+' '+cur[0])+' in the cart! '+(n?(have(cur[0])>=n.q?'Great! You have all the '+(n.q>1?plural(cur[0]):cur[0])+'.':'Good! One more.'):'It is not on your list. That’s OK!'));};
@@ -218,7 +226,7 @@ async function checkout(){
       const sc=s.a.map(a=>{const w=norm(a).split(' ');return w.filter(x=>t.includes(x)).length/w.length;});const k=sc.indexOf(Math.max(...sc));$('#fb').textContent='You said: “'+t+'”';choose(k);};
   };
   const end=()=>{const okList=done===need.length,inB=total<=BUDGET,st=Math.max(1,(okList?1:0)+(inB?1:0)+(pts>=4?1:0));
-    $('#tc').innerHTML=`<h1>🧾 Receipt</h1>${cart.map(c=>`<div style="display:flex;justify-content:space-between;font-weight:800"><span>${c[1]} ${c[0]}</span><span>$${c[2]}</span></div>`).join('')}<hr><p style="font:700 22px Fredoka">Total: $${total} · Budget: $${BUDGET}</p>
+    $('#tc').innerHTML=`<h1>🧾 Receipt</h1>${cart.map(c=>`<div style="display:flex;justify-content:space-between;font-weight:800"><span>${em(c[1])} ${c[0]}</span><span>$${c[2]}</span></div>`).join('')}<hr><p style="font:700 22px Fredoka">Total: $${total} · Budget: $${BUDGET}</p>
       <p>${okList?'✅ You bought everything on your list!':'📝 You forgot something on your list.'}<br>${inB?'✅ You stayed in your budget!':'💸 You spent too much money!'}<br>🗣️ Conversation with Joe: ${pts} / ${steps.length}</p><div class="stars">${'⭐'.repeat(st)}</div>
       <button class="btn green" id="again">🔁 Shop again</button>`;
     speak(st===3?'Excellent shopping! Three stars!':'Good job! Let’s shop again!');
