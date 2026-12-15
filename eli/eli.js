@@ -26,7 +26,7 @@
       return '<div class="ej-av ej-robo" data-k="' + key + '" style="--ej-glow:' + R.glow + ';--ej-skin:' + R.skin + '"><div class="ej-holo"><div class="ej-float">' +
         '<img src="' + BASE + R.img + '" alt="' + name + '" draggable="false">' + R.lids.map(function (b) { return '<span class="ej-lid2" style="' + box(b) + '"></span>'; }).join('') +
         '<span class="ej-mouth2" style="' + box(R.mouth) + '"></span><span class="ej-scan"></span><span class="ej-sweep"></span>' +
-        '<span class="ej-clap">👏</span></div></div><b>' + name + '</b></div>';
+        '</div></div><b>' + name + '</b></div>';
     }
     var lids = f.eyes.map(function (e) { return '<span class="ej-lid" style="left:' + e[0] + '%;top:' + e[1] + '%;width:' + e[2] + '%;height:' + e[3] + '%"></span>'; }).join('');
     var m = f.mouth, bs = (100 / m[2] * 100) + '% ' + (100 / m[3] * 100) + '%', bp = (m[0] / (100 - m[2]) * 100) + '% ' + (m[1] / (100 - m[3]) * 100) + '%';
