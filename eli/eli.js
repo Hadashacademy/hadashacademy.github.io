@@ -202,12 +202,23 @@
       function aiTurn() {
         ctrl.innerHTML = '<p class="ej-live">' + T.think + '</p>'; ui.bubble('<span class="ej-live">…</span>');
         ai(o.code, msgs).then(function (t) {
-          msgs.push({ role: 'assistant', content: t }); var r = parse(t);
+          aiTurn.retried = false; msgs.push({ role: 'assistant', content: t }); var r = parse(t);
           conv.push({ who: r.who, t: r.say });
           if (r.mood === 'happy' && turn > 0) ui.cheer('eli');   // Eli aplaude cuando el niño lo hace bien
           ui.bubble('<b>' + r.who + ':</b> ' + esc(r.say));
           return say(ui, L, r.who, r.say).then(function () { if (turn >= o.turns) return finish(); studentTurn(r); });
-        }).catch(fail);
+        }).catch(function (e) {
+          /* Azure rechaza (400) cuando el micrófono captó algo que su filtro no acepta (otra conversación, ruido…).
+             En vez de romper el examen, se descarta esa respuesta y Eli o Joe vuelven a preguntar. */
+          var last = msgs[msgs.length - 1];
+          if (/400/.test(String(e)) && !aiTurn.retried && last && last.role === 'user' && msgs.length > 1) {
+            aiTurn.retried = true;
+            last.content = 'Student: (the answer was not clear)' + (turn >= o.turns ? '\nLAST TURN' : '\nKindly ask the same question again in simpler words.');
+            if (conv.length && conv[conv.length - 1].who === 'Me') conv[conv.length - 1].t = '(answer not clear)';
+            return aiTurn();
+          }
+          fail(e);
+        });
       }
       function studentTurn(r) {
         if (typed) {
