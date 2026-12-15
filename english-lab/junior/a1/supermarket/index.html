@@ -101,22 +101,28 @@ const floor=new THREE.Mesh(new THREE.PlaneGeometry(28,28),new THREE.MeshLambertM
 box(28,5,.3,0xfff4dc,0,2.5,-13);box(.3,5,28,0xfff4dc,-13,2.5,0);box(.3,5,28,0xfff4dc,13,2.5,0);box(28,5,.3,0xfff4dc,0,2.5,13);
 for(let x=-8;x<=8;x+=4)for(let z=-10;z<=6;z+=4)box(2.4,.08,.4,0xffffff,x,4.95,z);
 function label(text,bg,fg,w=512,h=128,font=64){const c=document.createElement('canvas');c.width=w;c.height=h;const x=c.getContext('2d');x.fillStyle=bg;x.beginPath();x.roundRect(4,4,w-8,h-8,28);x.fill();x.fillStyle=fg;x.font=`700 ${font}px Fredoka, Nunito, sans-serif`;x.textAlign='center';x.textBaseline='middle';x.fillText(text,w/2,h/2+4);const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;return t;}
-function emojiTex(e){const c=document.createElement('canvas');c.width=c.height=128;const x=c.getContext('2d');x.font='100px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif';x.textAlign='center';x.textBaseline='middle';x.fillText(e,64,70);const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;return t;}
+function emojiTex(e){const c=document.createElement('canvas');c.width=c.height=256;const x=c.getContext('2d');x.font='200px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif';x.textAlign='center';x.textBaseline='middle';x.fillText(e,128,140);const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;return t;}
 const pickables=[],walls=[];
 // 3 aisles: shelves along z, at x = -6, 0, 6 ; each aisle has two shelf units facing the walkway
 const AX=[-7,0,7];
+const TEX={};const texOf=e=>TEX[e]||(TEX[e]=emojiTex(e));
+const TAGS={};const tagOf=n=>TAGS[n]||(TAGS[n]=label('$'+n,'#fff36b','#17233f',256,128,84));
 AISLE.forEach((name,a)=>{
   const x=AX[a], items=P.filter(p=>p[3]===a);
   const sign=new THREE.Mesh(new THREE.PlaneGeometry(3.6,.9),new THREE.MeshBasicMaterial({map:label(['🍎 ','🥛 ','🍞 '][a]+name,'#'+COL[a].toString(16).padStart(6,'0'),'#fff',768,192,78),transparent:true}));sign.position.set(x,3.8,1.2);scene.add(sign);
   [-1.6,1.6].forEach((dx,side)=>{
-    const sx=x+dx; walls.push(box(.7,2.6,10,0xffffff,sx,1.3,-4)); // unit
-    for(let lv=0;lv<4;lv++)box(.9,.06,10,COL[a],sx+(side?-.1:.1),.35+lv*.62,-4);
-    const half=items.filter((_,i)=>i%2===side);
-    half.forEach((p,i)=>{for(let lv=0;lv<3;lv++){ // repeat each product on several shelves along the aisle
-      const z=-8.2+((i*3+lv)%9)*1.05, y=.62+lv*.62+.22;
-      const s=new THREE.Sprite(new THREE.SpriteMaterial({map:emojiTex(p[1])}));s.scale.set(.72,.72,.72);s.position.set(sx+(side?-.45:.45),y,z);s.userData.p=p;scene.add(s);pickables.push(s);
-      if(lv===0){const tag=new THREE.Sprite(new THREE.SpriteMaterial({map:label('$'+p[2],'#fff36b','#17233f',256,128,80)}));tag.scale.set(.35,.18,1);tag.position.set(sx+(side?-.52:.52),y-.33,z);scene.add(tag);}
-    }});
+    const sx=x+dx, dir=side?-1:1;                         // dir points to the walkway
+    walls.push(box(.16,2.7,10,0xf7f9fc,sx,1.35,-4));       // back panel (also blocks taps through the shelf)
+    box(.9,.12,10,COL[a],sx+dir*.3,.06,-4);                 // base
+    for(let lv=0;lv<4;lv++){box(.75,.05,10,0xffffff,sx+dir*.38,.42+lv*.62,-4);box(.04,.1,10,COL[a],sx+dir*.76,.42+lv*.62,-4);} // shelves + colored lip
+    [-9,1].forEach(z=>box(.8,2.7,.08,0xe3e9f3,sx+dir*.35,1.35,z));  // side panels
+    const half=items.filter((_,k)=>k%2===side);
+    for(let lv=0;lv<4;lv++)for(let slot=0;slot<9;slot++){
+      const p=half[(slot+lv*2)%half.length], z=-8.5+slot*1.0, yb=.42+lv*.62;
+      [-.24,.24].forEach(off=>{const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:texOf(p[1])}));const sz=.46;sp.scale.set(sz,sz,sz);
+        sp.position.set(sx+dir*.45,yb+.03+sz/2,z+off);sp.userData.p=p;scene.add(sp);pickables.push(sp);});
+      const tag=new THREE.Mesh(new THREE.PlaneGeometry(.32,.16),new THREE.MeshBasicMaterial({map:tagOf(p[2])}));tag.rotation.y=dir*Math.PI/2;tag.position.set(sx+dir*.79,yb-.02,z);scene.add(tag);
+    }
   });
 });
 // checkout counter with Joe
@@ -129,20 +135,26 @@ joe.userData.till=true;pickables.push(joe);
 /* ---- controls ---- */
 const keys={};addEventListener('keydown',e=>{keys[e.key]=1;if(e.key.startsWith('Arrow'))e.preventDefault();});addEventListener('keyup',e=>keys[e.key]=0);
 document.querySelectorAll('.pad button').forEach(b=>{const k=b.dataset.k;b.onpointerdown=e=>{e.preventDefault();keys[k]=1};b.onpointerup=b.onpointerleave=()=>keys[k]=0;});
-let drag=null,moved=0;
+let drag=null,moved=0,hov=null;
 cv.addEventListener('pointerdown',e=>{drag=[e.clientX,e.clientY];moved=0;});
-addEventListener('pointermove',e=>{if(!drag)return;const dx=e.clientX-drag[0],dy=e.clientY-drag[1];moved+=Math.abs(dx)+Math.abs(dy);yaw-=dx*.005;pitch=Math.max(-.7,Math.min(.5,pitch-dy*.004));drag=[e.clientX,e.clientY];});
-addEventListener('pointerup',e=>{if(drag&&moved<8&&e.target===cv)tap(e);drag=null;});
-const ray=new THREE.Raycaster(),mv=new THREE.Vector2();let cur=null;
-function tap(e){mv.set(e.clientX/innerWidth*2-1,-(e.clientY/innerHeight)*2+1);scene.updateMatrixWorld();cam.updateMatrixWorld();ray.setFromCamera(mv,cam);const h=ray.intersectObjects(pickables.concat(walls))[0];if(!h||!pickables.includes(h.object)||h.distance>14)return;
-  if(h.object.userData.till)return checkout();show(h.object.userData.p);}
+addEventListener('pointermove',e=>{if(!drag){if(e.pointerType==='mouse'){let p=find(e.clientX,e.clientY);if(p&&!p.userData.p)p=null;if(p!==hov){if(hov)hov.scale.setScalar(.46);hov=p;if(p)p.scale.setScalar(.6);cv.style.cursor=p?'pointer':'grab';}}return;}
+  const dx=e.clientX-drag[0],dy=e.clientY-drag[1];moved+=Math.abs(dx)+Math.abs(dy);yaw-=dx*.005;pitch=Math.max(-.7,Math.min(.5,pitch-dy*.004));drag=[e.clientX,e.clientY];});
+addEventListener('pointerup',e=>{if(drag&&moved<(e.pointerType==='touch'?25:12))tap(e);drag=null;});
+const ray=new THREE.Raycaster(),mv=new THREE.Vector2(),tmp=new THREE.Vector3();let cur=null;
+function find(cx,cy){ // what is under the finger: direct hit, otherwise the closest visible product within 60px
+  mv.set(cx/innerWidth*2-1,-(cy/innerHeight)*2+1);scene.updateMatrixWorld();cam.updateMatrixWorld();ray.setFromCamera(mv,cam);
+  const h=ray.intersectObjects(pickables.concat(walls))[0];if(h&&pickables.includes(h.object)&&h.distance<14)return h.object;
+  let best=null,bd=60;for(const o of pickables){const d=o.position.distanceTo(cam.position);if(d>12)continue;tmp.copy(o.position).project(cam);if(tmp.z>1)continue;
+    const px=Math.hypot((tmp.x+1)/2*innerWidth-cx,(1-tmp.y)/2*innerHeight-cy);if(px<bd){ray.set(cam.position,tmp.copy(o.position).sub(cam.position).normalize());const w=ray.intersectObjects(walls)[0];if(w&&w.distance<d-.1)continue;bd=px;best=o;}}
+  return best;}
+function tap(e){const o=find(e.clientX,e.clientY);if(!o)return;if(o.userData.till)return checkout();show(o.userData.p);}
 function show(p){cur=p;$('#pe').textContent=p[1];$('#pn').textContent=p[0];$('#pp').textContent=`${AISLE[p[3]]} · $${p[2]}`;$('#pick').style.display='block';say(p);}
 const say=p=>speak(`${p[4]==='some'?p[0]:p[4]+' '+p[0]}. ${NUM[p[2]]} dollar${p[2]>1?'s':''}.`);
 $('#psay').onclick=()=>say(cur);$('#px').onclick=()=>$('#pick').style.display='none';
 $('#padd').onclick=()=>{cart.push(cur);drawList();$('#pick').style.display='none';const n=need.find(n=>n.p[0]===cur[0]);speak(n?(have(cur[0])>=n.q?'Great! You have all the '+(n.q>1?plural(cur[0]):cur[0])+'.':'Good! One more.'):cur[0]+' is not on your list. That’s OK!');};
 function step(dt){const sp=3.2*dt,f=(keys.ArrowUp||keys.w||keys.f?1:0)-(keys.ArrowDown||keys.s||keys.b?1:0),t=(keys.ArrowLeft||keys.a||keys.l?1:0)-(keys.ArrowRight||keys.d||keys.r?1:0);
   yaw+=t*1.8*dt;const nx=cam.position.x-Math.sin(yaw)*f*sp,nz=cam.position.z-Math.cos(yaw)*f*sp;
-  const blocked=(x,z)=>Math.abs(x)>12.3||z<-12.3||z>12.3||(z>-9.3&&z<1.3&&AX.some(ax=>[-1.6,1.6].some(dx=>Math.abs(x-(ax+dx))<.75)))||(Math.abs(x)<2.4&&z>7.7&&z<9.6);
+  const blocked=(x,z)=>Math.abs(x)>12.3||z<-12.3||z>12.3||(z>-9.3&&z<1.3&&AX.some(ax=>[-1.6,1.6].some(dx=>Math.abs(x-(ax+dx))<.95)))||(Math.abs(x)<2.4&&z>7.7&&z<9.6);
   if(!blocked(nx,cam.position.z))cam.position.x=nx;if(!blocked(cam.position.x,nz))cam.position.z=nz;
   cam.rotation.set(pitch,yaw,0,'YXZ');}
 function size(){R.setSize(innerWidth,innerHeight,false);cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix();}addEventListener('resize',size);size();
