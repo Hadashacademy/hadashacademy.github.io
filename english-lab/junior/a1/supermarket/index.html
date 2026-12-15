@@ -7,7 +7,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;700&family=Nunito:wght@600;800&display=swap" rel="stylesheet">
 <style>
 *{box-sizing:border-box}html,body{margin:0;height:100%;overflow:hidden;font-family:Nunito,system-ui,sans-serif;background:#0d1b3d;color:#17233f}
-#c{position:fixed;inset:0;display:block;touch-action:none}
+#c{position:fixed;left:0;top:0;width:100vw;height:100vh;display:block;touch-action:none}
 .top{position:fixed;left:10px;right:10px;top:10px;display:flex;gap:10px;align-items:flex-start;pointer-events:none;z-index:5}
 .panel{pointer-events:auto;background:rgba(255,255,255,.95);border-radius:16px;padding:10px 14px;box-shadow:0 6px 24px rgba(0,0,0,.25)}
 .list h3,.cart h3{margin:0 0 6px;font:700 17px Fredoka}
@@ -217,11 +217,11 @@ const ALPHA=new Map();function opaque(o,uv){const img=o.material.map&&o.material
 function find(cx,cy){const v=findVisible(cx,cy);return v===undefined?findNear(cx,cy):v;}
 function findVisible(cx,cy){ // what you actually SEE under the finger: the nearest non-transparent pixel of a product
   mv.set(cx/innerWidth*2-1,-(cy/innerHeight)*2+1);scene.updateMatrixWorld();cam.updateMatrixWorld();ray.setFromCamera(mv,cam);
-  for(const h of ray.intersectObjects(pickables.concat(walls))){if(h.distance>14)break;if(walls.includes(h.object))return undefined;if(!h.object.visible)continue;if(opaque(h.object,h.uv))return h.object;}
+  for(const h of ray.intersectObjects(pickables.concat(walls))){if(h.distance>30)break;if(walls.includes(h.object))return undefined;if(!h.object.visible)continue;if(opaque(h.object,h.uv))return h.object;}
   return undefined;}
 function findNear(cx,cy){ // pick the product whose CENTER is closest to the finger (sprites overlap in perspective, so the first ray hit is often the wrong one)
   scene.updateMatrixWorld();cam.updateMatrixWorld();const f=innerHeight/2/Math.tan(cam.fov*Math.PI/360);let best=null,bs=1e9;
-  for(const o of pickables){if(!o.visible)continue;const d=o.position.distanceTo(cam.position);if(d>14)continue;tmp.copy(o.position).project(cam);if(tmp.z>1)continue;
+  for(const o of pickables){if(!o.visible)continue;const d=o.position.distanceTo(cam.position);if(d>30)continue;tmp.copy(o.position).project(cam);if(tmp.z>1)continue;
     const px=Math.hypot((tmp.x+1)/2*innerWidth-cx,(1-tmp.y)/2*innerHeight-cy),rad=Math.max(14,o.scale.y/2*f/d);
     if(px>Math.max(rad*1.3,40))continue;const score=px/rad+d*.02;if(score>=bs)continue;
     ray.set(cam.position,tmp.copy(o.position).sub(cam.position).normalize());const w=ray.intersectObjects(walls)[0];if(w&&w.distance<d-.1)continue;bs=score;best=o;}
