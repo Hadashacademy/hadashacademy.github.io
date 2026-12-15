@@ -82,7 +82,7 @@ function mission(){
 }
 function have(name){return cart.filter(c=>c[0]===name).length;}
 function drawList(){
-  $('#list').innerHTML=need.map(n=>`<li class="${have(n.p[0])>=n.q?'ok':''}">${n.p[1]} ${n.q} ${n.q>1?plural(n.p[0]):n.p[0]}</li>`).join('');
+  $('#list').innerHTML=need.map(n=>`<li class="${have(n.p[0])>=n.q?'ok':''}">${n.p[1]} ${n.q>1?n.q+' '+plural(n.p[0]):(n.p[4]==='some'?'some ':'1 ')+n.p[0]}</li>`).join('');
   const sp=cart.reduce((a,c)=>a+c[2],0); $('#sp').textContent='$'+sp; $('#sp').style.color=sp>BUDGET?'#c0392b':'';
   $('#cart').innerHTML=cart.length?cart.map((c,i)=>`<div><span>${c[1]} ${c[0]}</span><span>$${c[2]} <button data-i="${i}">✖</button></span></div>`).join(''):'<i>Empty</i>';
   document.querySelectorAll('#cart [data-i]').forEach(b=>b.onclick=()=>{cart.splice(+b.dataset.i,1);drawList();});
@@ -133,7 +133,7 @@ const cs=new THREE.Mesh(new THREE.PlaneGeometry(2.6,.6),new THREE.MeshBasicMater
 joe.userData.till=true;pickables.push(joe);
 
 /* ---- controls ---- */
-const keys={};addEventListener('keydown',e=>{keys[e.key]=1;if(e.key.startsWith('Arrow'))e.preventDefault();});addEventListener('keyup',e=>keys[e.key]=0);
+const keys={};addEventListener('keydown',e=>{if(e.key==='Enter'&&$('#pick').style.display==='block'){$('#padd').click();return;}keys[e.key]=1;if(e.key.startsWith('Arrow'))e.preventDefault();});addEventListener('keyup',e=>keys[e.key]=0);
 document.querySelectorAll('.pad button').forEach(b=>{const k=b.dataset.k;b.onpointerdown=e=>{e.preventDefault();keys[k]=1};b.onpointerup=b.onpointerleave=()=>keys[k]=0;});
 let drag=null,moved=0,hov=null;
 cv.addEventListener('pointerdown',e=>{drag=[e.clientX,e.clientY];moved=0;});
