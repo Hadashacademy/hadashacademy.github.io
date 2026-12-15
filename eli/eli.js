@@ -11,8 +11,8 @@
   var BASE = (document.currentScript && document.currentScript.src || '/eli/eli.js').replace(/eli\.js.*$/, '');
   /* zonas de los ojos y la boca, en % de la imagen (580×680) */
   var FACES = {
-    eli: { robot: { img: 'eli_robot.jpg?v=1', lids: [[43.4, 17.1, 5, 2.4], [51.7, 16.3, 4.7, 2.3]], mouth: [47.6, 21.2, 6, 1.4], skin: '#d99878', glow: '255,110,210' }, img: 'eli.webp', eyes: [[12.1, 60.3, 10.3, 8.8], [31.0, 66.2, 12.1, 8.8]], mouth: [19, 75, 13.8, 6.6], skin: '#f7a45e' },
-    joe: { img: 'joe.webp', eyes: [[42.2, 54.1, 13.8, 9.1], [64.1, 57.6, 11.7, 7.9]], mouth: [47.4, 68.8, 16.4, 7.1], skin: '#f6a259' }
+    eli: { robot: { img: 'eli_robot.jpg?v=2', lids: [[43.3, 17.6, 4.4, 2.2], [51.2, 17.0, 3.8, 2.1]], mouth: [47.6, 21.9, 5.3, 1.5], skin: '#e6a088', glow: '255,110,210' }, img: 'eli.webp', eyes: [[12.1, 60.3, 10.3, 8.8], [31.0, 66.2, 12.1, 8.8]], mouth: [19, 75, 13.8, 6.6], skin: '#f7a45e' },
+    joe: { robot: { img: 'joe_robot.jpg?v=1', lids: [[38.9, 20.4, 6.0, 2.8], [51.2, 19.0, 6.0, 2.8]], mouth: [43.3, 26.8, 11.5, 1.6], skin: '#eaa57f', glow: '80,200,255' }, img: 'joe.webp', eyes: [[42.2, 54.1, 13.8, 9.1], [64.1, 57.6, 11.7, 7.9]], mouth: [47.4, 68.8, 16.4, 7.1], skin: '#f6a259' }
   };
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
   function store(k) { try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch (e) { return null; } }
