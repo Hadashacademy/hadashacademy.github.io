@@ -57,7 +57,7 @@
   /* Cada personaje con su voz: mujer o hombre según el nombre (voices.js), y un tono distinto para cada uno,
      así se distinguen aunque la computadora tenga pocas voces. Antes de cada línea se dice el nombre,
      para que el estudiante sepa quién habla (Javier, Luisa...). */
-  var PITCH = [1, 1.25, 0.8, 1.12, 0.9, 1.35];
+  var PITCH = [1, 1, 1, 1, 1, 1]; // sin cambiar el tono: cambiarlo hacía que algunas voces se oyeran borrosas
   function speakDialogue(lines) {
     if (!S) return Promise.resolve(); try { S.cancel(); } catch (e) {}
     var vs = voicesEN(), who = {}, n = 0;
