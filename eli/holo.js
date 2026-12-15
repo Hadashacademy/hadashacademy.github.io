@@ -38,15 +38,15 @@ function capsule(r, len, mat) { return new THREE.Mesh(new THREE.CapsuleGeometry(
 
 /* ---------- human face from the book cover, drawn on a canvas (blinks and talks) ---------- */
 const FACE = {
-  eli: { img: 'eli.webp', crop: [0, 110, 400, 540], eyes: [[12.1, 60.3, 10.3, 8.8], [31.0, 66.2, 12.1, 8.8]], mouth: [19, 75, 13.8, 6.6] },
-  joe: { img: 'joe.webp', crop: [120, 90, 420, 560], eyes: [[42.2, 54.1, 13.8, 9.1], [64.1, 57.6, 11.7, 7.9]], mouth: [47.4, 68.8, 16.4, 7.1] }
+  eli: { img: 'eli.webp', crop: [0, 170, 340, 460], eyes: [[12.1, 60.3, 10.3, 8.8], [31.0, 66.2, 12.1, 8.8]], mouth: [19, 75, 13.8, 6.6] },
+  joe: { img: 'joe.webp', crop: [150, 110, 400, 540], eyes: [[42.2, 54.1, 13.8, 9.1], [64.1, 57.6, 11.7, 7.9]], mouth: [47.4, 68.8, 16.4, 7.1] }
 };
 function faceCanvas(key, base) {
   const f = FACE[key], [cx, cy, cw, ch] = f.crop, c = document.createElement('canvas'); c.width = 400; c.height = Math.round(400 * ch / cw);
   const x = c.getContext('2d'), img = new Image(); img.src = base + f.img;
   const S = c.width / cw, box = b => [(b[0] * 5.8 - cx) * S, (b[1] * 6.8 - cy) * S, b[2] * 5.8 * S, b[3] * 6.8 * S];
   let skin = '#e9a172', ready = false;
-  const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
+  const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.NoColorSpace;   // keep the book colors as they are
   img.onload = () => {
     x.drawImage(img, cx, cy, cw, ch, 0, 0, c.width, c.height);
     const e = box(f.eyes[0]), d = x.getImageData(Math.max(0, e[0] + e[2] / 2), Math.max(0, e[1] - e[3] * .9), 1, 1).data; skin = `rgb(${d[0]},${d[1]},${d[2]})`;
@@ -76,7 +76,7 @@ void main(){
   vec4 t = texture2D(uMap, vUv);
   float scan = smoothstep(.4,.5,fract(vW.y*38.0 - uTime*1.6)) * .10;
   float flick = .95 + .05*sin(uTime*37.0 + vW.y*3.0);
-  vec3 col = mix(t.rgb, uColor, .16) + uColor*scan;
+  vec3 col = mix(t.rgb, uColor, .07) + uColor*scan*.6;
   gl_FragColor = vec4(col * uPower * flick, t.a * (.93 - scan));
 }`;
 const FACE_VS = `varying vec2 vUv; varying vec3 vW; void main(){ vUv = uv; vec4 w = modelMatrix*vec4(position,1.0); vW = w.xyz; gl_Position = projectionMatrix*viewMatrix*w; }`;
@@ -116,12 +116,12 @@ function makeKid(kind, mats, face) {
   const neck = capsule(.07, .08, body); neck.position.y = 1.3; rig.add(neck);
   // head
   const head = new THREE.Group(); head.position.y = 1.68; rig.add(head); parts.head = head;
-  const skull = sphere(.44, body, 28); skull.scale.set(1, .96, .94); head.add(skull);
+  const skull = new THREE.Mesh(new THREE.SphereGeometry(.44, 28, 20, Math.PI * 1.5 - 1.9, 3.8), body); skull.scale.set(1, .96, .94); head.add(skull);   // back of the head only
 
   // the real face from the book, on the front of the head
   const fmat = new THREE.ShaderMaterial({ vertexShader: FACE_VS, fragmentShader: FACE_FS, transparent: true, depthWrite: false,
     uniforms: { uMap: { value: face.tex }, uColor: { value: new THREE.Color(kind === 'eli' ? 0xff8ae0 : 0x3fe7ff) }, uTime: { value: 0 }, uPower: { value: 1 } } });
-  const L = 2.5, fm = new THREE.Mesh(new THREE.SphereGeometry(.47, 48, 36, Math.PI / 2 - L / 2, L, .05 * Math.PI, .9 * Math.PI), fmat);
+  const L = 2.25, fm = new THREE.Mesh(new THREE.SphereGeometry(.47, 48, 36, Math.PI / 2 - L / 2, L, .05 * Math.PI, .9 * Math.PI), fmat);
   fm.scale.set(1.12, 1.22, 1); fm.position.set(0, .02, .02); fm.renderOrder = 5; head.add(fm);
   parts.face = face; parts.fmat = fmat; parts.eyes = [];
   // hair: curly clusters on the upper half of the head
