@@ -206,12 +206,14 @@ let drag=null,moved=0,hov=null;
 cv.addEventListener('pointerdown',e=>{drag=[e.clientX,e.clientY];moved=0;});
 addEventListener('pointermove',e=>{if(!drag){if(e.pointerType==='mouse'&&performance.now()-(window._hv||0)>120){window._hv=performance.now();let p=find(e.clientX,e.clientY);if(p&&!p.userData.p)p=null;if(p!==hov){if(hov)hov.scale.setScalar(.46);hov=p;if(p)p.scale.setScalar(.6);cv.style.cursor=p?'pointer':'grab';}}return;}
   const dx=e.clientX-drag[0],dy=e.clientY-drag[1];moved+=Math.abs(dx)+Math.abs(dy);yaw-=dx*.0035;pitch=Math.max(-.35,Math.min(.25,pitch-dy*.0025));drag=[e.clientX,e.clientY];});
-addEventListener('pointerup',e=>{if(drag&&moved<(e.pointerType==='touch'?25:12))tap(e);drag=null;});
+let lastTap=0;addEventListener('pointerup',e=>{if(drag&&moved<(e.pointerType==='touch'?30:20)){lastTap=performance.now();tap(e);}drag=null;});
+cv.addEventListener('click',e=>{if(performance.now()-lastTap>400)tap(e);});
+cv.addEventListener('touchend',e=>{const t=e.changedTouches[0];if(t&&performance.now()-lastTap>400&&moved<30){lastTap=performance.now();tap({clientX:t.clientX,clientY:t.clientY});}},{passive:true});
 const ray=new THREE.Raycaster(),mv=new THREE.Vector2(),tmp=new THREE.Vector3();let cur=null;
 function find(cx,cy){ // what is under the finger: direct hit, otherwise the closest visible product within 60px
   mv.set(cx/innerWidth*2-1,-(cy/innerHeight)*2+1);scene.updateMatrixWorld();cam.updateMatrixWorld();ray.setFromCamera(mv,cam);
   const h=ray.intersectObjects(pickables.concat(walls))[0];if(h&&pickables.includes(h.object)&&h.distance<14)return h.object;
-  let best=null,bd=60;for(const o of pickables){const d=o.position.distanceTo(cam.position);if(d>12)continue;tmp.copy(o.position).project(cam);if(tmp.z>1)continue;
+  let best=null,bd=80;for(const o of pickables){const d=o.position.distanceTo(cam.position);if(d>12)continue;tmp.copy(o.position).project(cam);if(tmp.z>1)continue;
     const px=Math.hypot((tmp.x+1)/2*innerWidth-cx,(1-tmp.y)/2*innerHeight-cy);if(px<bd){ray.set(cam.position,tmp.copy(o.position).sub(cam.position).normalize());const w=ray.intersectObjects(walls)[0];if(w&&w.distance<d-.1)continue;bd=px;best=o;}}
   return best;}
 let curObj=null;function tap(e){const o=find(e.clientX,e.clientY);if(!o)return;if(o.userData.till)return checkout();curObj=o;show(o.userData.p);}
